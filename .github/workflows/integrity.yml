@@ -1,0 +1,43 @@
+name: integrity
+
+# Runs on every PR and on main — no build step here, so this is not a compile
+# check. It answers the one question a static site can still get wrong: does
+# every promise the HTML makes about a file or an anchor actually resolve?
+#
+# Moved here from ci/github-workflows/ (issue #8): the file was staged outside
+# .github/workflows and GitHub therefore never read it, so it had never run once.
+#
+# Required-status-check setup is a repo-admin action, tracked on issue #8.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  links-and-markup:
+    name: links and markup
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The checker's own tests first: a link checker that cannot fail is
+      # worse than none, because people trust it.
+      - name: self-test the checker
+        run: python3 -m unittest discover -s tests -v
+
+      - name: check public/
+        run: python3 scripts/check-integrity.py public
