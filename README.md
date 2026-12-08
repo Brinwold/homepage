@@ -17,6 +17,7 @@ Cloudflare Pages, connect to this repo:
 No environment variables needed. No secrets.
 
 ## Working rules
+- Org-wide material (roster, conventions, permissions matrix) lives in [Brinwold/org](https://github.com/Brinwold/org): ROLES.md → [org/ROLES.md](https://github.com/Brinwold/org/blob/main/ROLES.md), conventions → [org/CONTRIBUTING.md](https://github.com/Brinwold/org/blob/main/CONTRIBUTING.md), permissions → [org/docs/permissions.md](https://github.com/Brinwold/org/blob/main/docs/permissions.md).
 - Never push to main. Branch + PR. **This is enforced by GitHub, not just policy:**
   `main` is protected — PRs required, force-pushes and deletion blocked, admins included
   (`enforce_admins: true`, 0 required approvals). Copy these settings to every new repo
