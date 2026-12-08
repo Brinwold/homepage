@@ -22,4 +22,5 @@ number someone can check.
    that comment exists. "Looks fine" is not a verdict and neither is a thumbs-up.
 5. **Every UI PR names the spec it implements.** A PR that adds a component, a colour,
    a spacing value or user-facing copy that the spec doesn't contain is a return, not a
-   discussion.
+   discussion. The checklist in `.github/PULL_REQUEST_TEMPLATE.md` is the per-PR form of
+   these five rules — an unticked box is the same return as a missing spec.
