@@ -27,7 +27,8 @@ No environment variables needed. No secrets.
   issue ref is **required**: a squash merge makes the PR title the commit message
   on `main`, so an unlinked title is an orphan. Types are `build`, `ci`, `docs`,
   `designs`, `e2e`, `fix`, `test`, `chore`. The `title` job in CI checks it
-  (issue #36); [ROLES.md](ROLES.md#commit-and-pr-titles) has the detail.
+  (issue #36); the org-wide convention it enforces is in
+  [org/CONTRIBUTING.md](https://github.com/Brinwold/org/blob/main/CONTRIBUTING.md).
 - Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
 
 

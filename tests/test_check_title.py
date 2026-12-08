@@ -138,6 +138,9 @@ class Rejects(unittest.TestCase):
 
     def test_a_ref_with_no_subject_is_rejected(self):
         self.assertProblem("fix: (#6)", "missing subject")
+        # One message, not a pile: the ref itself is well-formed, the subject is
+        # what is missing.
+        self.assertEqual(len(check_title.problems("fix: (#6)")), 1)
 
     def test_bare_subject_with_no_type(self):
         self.assertProblem("Update the homepage", "expected `<type>: <subject>`")

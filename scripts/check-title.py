@@ -80,6 +80,10 @@ def ref_problems(rest: str) -> list[str]:
     if text.endswith(")"):
         if re.search(r"\S\(#", text):
             return ["put exactly one space before the ref: `<subject> (#12)`"]
+        if re.fullmatch(r"\(#[0-9]+(?:, #[0-9]+)*\)", text):
+            # A well-formed ref with nothing in front of it: the subject check
+            # already says the useful thing, so don't pile a second message on.
+            return []
         return [
             "the issue ref at the end is malformed -- write `(#12)`, or "
             "`(#12, #34)` for several: comma, one space, no space after the `#`"
