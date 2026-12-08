@@ -306,7 +306,8 @@ h1 {
     padding-bottom: var(--s-7);
   }
   .principles p { max-width: 44ch; }
-  h1 { max-width: 16ch; }
+  h1 { max-width: 21ch; }   /* holds "you stop thinking about." on one line; the
+                               break above it is a <br> in the markup, not a wrap */
 }
 
 @media (max-width: 30rem) {

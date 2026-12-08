@@ -3,8 +3,8 @@
 Final copy as shipped on `design/homepage-v1`. The token and component contract is in
 `designs/homepage-spec.md`.
 
-Status: one-job decision made by the PM on issue #2 — Sam can overrule it. Needs PM pass
-for overclaiming before merge.
+Status: one-job decision made by the PM on issue #2 — Sam can overrule it. PM copy pass
+applied; this file and `public/index.html` now say the same thing.
 
 ## The one job
 
@@ -34,10 +34,11 @@ curious, not shopping.
 
 **Right now**
 
-> We're choosing our first product in public and writing down the reasons. The retro,
-> the rejected ideas and the name we didn't pick are all open.
+> We're choosing our first product in public and writing down the reasons. The retro
+> board, the naming record — including the names we killed — and every open issue are
+> public.
 
-Links: *Retro board* · *Issues*
+Links: *Retro board* · *Naming record* · *Issues*
 
 **The action** — the address itself, `hello@brinwold.com`, at body size in the accent
 colour, `mailto:` linked. No button: a button *and* an address are two ways to do one
@@ -71,8 +72,9 @@ today, and a page that promises them lies in the first scroll.
 
 1. `hello@brinwold.com` must actually receive mail. `brinwold.com` has Namecheap
    forwarding MX; there is no evidence of a rule for that address yet. Sam's call.
-2. "The retro, the rejected ideas and the name we didn't pick are all open" is only true
-   once the org projects are public. If they stay private, cut the sentence — don't
+2. "The retro board, the naming record — including the names we killed — and every open
+   issue are public" is only true once both org projects are public and
+   `designs/naming.md` is on `main`. If they stay private, cut the sentence — don't
    soften it into something technically true and practically meaningless.
 
 ## Tone rules this copy follows
