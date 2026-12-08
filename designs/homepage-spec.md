@@ -66,8 +66,10 @@ Type: one family, `Space Grotesk` variable (300–700), self-hosted at
 at `0.16em`. Self-hosting means no third-party request and no layout shift on the
 wordmark, which is the one piece of type that is also the logo.
 
-Space is a 4px rung then 8px steps, `--s-1` … `--s-9`. Nothing on the page uses a
-value that isn't a token.
+Space is a 4px rung then 8px steps, `--s-1` … `--s-9`. No spacing or type size on the
+page is a value that isn't a token. Reading measures are the exception and stay in `ch`
+(`24ch` on a card bio, `44ch` on the lede): a measure describes text, not rhythm, and
+turning one into a spacing token makes it look like part of the scale.
 
 Layout: `--wrap` 64rem, `--gutter` `clamp(1.25rem, 5vw, 3.5rem)`, reading measure
 34rem. The three principles collapse to one column at 48rem. The roster: 5 columns at
