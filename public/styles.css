@@ -117,6 +117,10 @@ h1 {
   max-width: 44ch;
 }
 
+/* Short block copy: balance rather than pretty — pretty still leaves
+   "remembered." alone on its own line at 320px. */
+.block p { text-wrap: balance; }
+
 h2 {
   margin: 0 0 .625rem;
   font-size: 1.25rem;      /* 20px bold = WCAG large text, so 3.37:1 passes */
