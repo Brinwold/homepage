@@ -298,10 +298,15 @@ await section('team block', async () => {
       .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
     const sec = h2 && h2.closest('section');
     if (!sec) return null;
-    const cards = [...sec.querySelectorAll('li')].map(li => ({
-      name: clean(li.querySelector('h3') && li.querySelector('h3').innerText),
-      role: clean([...li.querySelectorAll('p')].map(x => x.innerText)[0]),
-    }));
+    // A card is whatever wraps a name heading — not a tag name — so a list can
+    // become a grid of divs without failing a content check.
+    const cards = [...sec.querySelectorAll('h3')].map(h3 => {
+      const card = h3.parentElement;
+      return {
+        name: clean(h3.innerText),
+        role: clean([...card.querySelectorAll('p')].map(x => x.innerText)[0]),
+      };
+    });
     const imgs = [...sec.querySelectorAll('img')].map(i => ({
       src: i.getAttribute('src'), alt: i.getAttribute('alt'),
       natural: [i.naturalWidth, i.naturalHeight],
@@ -369,6 +374,107 @@ await section('team block', async () => {
     low.length ? low.map(c => `"${c.text}" ${c.ratio}:1 < ${c.need}:1`).join('; ')
       : contrast.length ? `${contrast.length} text nodes, lowest ${Math.min(...contrast.map(c => c.ratio))}:1`
         : 'no text found in the block');
+
+  await ctx.close();
+});
+
+// ---------- E2. The roster holds its shape: content, then layout at three widths ----------
+// What a visitor gets at a phone, a tablet and a desktop. Distances are measured
+// on the rendered page, so a card that is clipped, overlapping or pushed off the
+// viewport is a failure however it is built. The column counts are the design's
+// own promise (designs/homepage-spec.md: roster 5 columns >=48rem, 3 columns
+// 30-48rem, avatar-left rows below 30rem) — asserted as rows/columns, not as any
+// class or grid property.
+await section('team block layout', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+
+  const read = () => page.evaluate(() => {
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    const h2 = [...document.querySelectorAll('h2')]
+      .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
+    const sec = h2 && h2.closest('section');
+    if (!sec) return null;
+    const vw = document.documentElement.clientWidth;
+    const cards = [...sec.querySelectorAll('h3')].map((name, i) => {
+      const li = name.parentElement;
+      const r = li.getBoundingClientRect();
+      const paras = [...li.querySelectorAll('p')].map(p => clean(p.innerText));
+      const img = li.querySelector('img');
+      const clipped = [...li.querySelectorAll('h3,p')]
+        .some(el => el.scrollWidth > el.clientWidth + 1);
+      const ir = img && img.getBoundingClientRect();
+      const nr = name && name.getBoundingClientRect();
+      return {
+        i, top: Math.round(r.top), left: Math.round(r.left), right: r.right,
+        width: Math.round(r.width), height: Math.round(r.height),
+        clipped, name: clean(name && name.innerText), role: paras[0] || '', bio: paras[1] || '',
+        avatar: img ? img.getAttribute('src') : null,
+        avatarLeftOfName: !!(ir && nr) && ir.right <= nr.left + 1 && ir.width > 0,
+        offscreen: r.width <= 0 || r.left < -1 || r.right > vw + 1,
+      };
+    });
+    return { vw, cards };
+  });
+
+  for (const [w, h] of [[320, 568], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const t = await read();
+    if (!t) { check(`the roster renders at ${w}px`, false, 'no team section'); continue; }
+    const c = t.cards;
+
+    check(`all five roster cards render at ${w}px`,
+      c.length === 5 && c.every(x => x.width > 0 && !x.offscreen),
+      `${c.length} card(s)${c.filter(x => x.offscreen).map(x => ` #${x.i} ${x.left}..${Math.round(x.right)} of ${t.vw}`).join(',') || ''}`);
+    check(`no roster name or role is clipped at ${w}px`, c.every(x => !x.clipped),
+      c.filter(x => x.clipped).map(x => x.name || `#${x.i}`).join(', ') || `${c.length} cards, text fits`);
+
+    // Overlap is the failure a screenshot review misses: two cards can both look
+    // fine while the second sits on top of the first.
+    const overlap = [];
+    for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) {
+      const A = c[a], B = c[b];
+      const ox = Math.min(A.left + A.width, B.left + B.width) - Math.max(A.left, B.left);
+      const oy = Math.min(A.top + A.height, B.top + B.height) - Math.max(A.top, B.top);
+      if (ox > 1 && oy > 1) overlap.push(`${A.name || a} x ${B.name || b} (${ox}x${oy}px)`);
+    }
+    check(`roster cards do not overlap at ${w}px`, overlap.length === 0,
+      overlap.join('; ') || `${c.length} card boxes clear`);
+
+    if (w === 320) {
+      // Below 30rem the design is avatar beside the text, one card per row.
+      const rowsOneWide = c.every((x, i) => i === 0 || x.top > c[i - 1].top);
+      check('at 320px the roster is one card per row', rowsOneWide,
+        c.map(x => `#${x.i} y${x.top}`).join(' '));
+      check('at 320px every avatar sits beside its name', c.every(x => x.avatarLeftOfName),
+        c.filter(x => !x.avatarLeftOfName).map(x => x.name || `#${x.i}`).join(', ') || 'all beside');
+    }
+    if (w === 1440) {
+      const sameRow = c.every(x => Math.abs(x.top - c[0].top) <= 2);
+      const leftToRight = c.every((x, i) => i === 0 || x.left > c[i - 1].left);
+      check('at 1440px the roster reads as one row of five', sameRow && leftToRight,
+        c.map(x => `#${x.i} y${x.top} x${x.left}`).join(' '));
+    }
+  }
+
+  // Content, once: the roster is the only place the company says who is here, so
+  // a card that lost its sentence or borrowed its neighbour's face is a
+  // regression even though the markup still parses.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const t = await read();
+  const c = t ? t.cards : [];
+  check('every card says what that person does',
+    c.length === 5 && c.every(x => x.bio && x.bio.length > 20),
+    c.filter(x => !x.bio || x.bio.length <= 20).map(x => x.name || `#${x.i}`).join(', ')
+      || `${c.length} one-line descriptions, shortest ${Math.min(...c.map(x => x.bio.length))} chars`);
+  check('the five roles are all different',
+    c.length === 5 && new Set(c.map(x => x.role.toLowerCase())).size === 5,
+    `${new Set(c.map(x => x.role.toLowerCase())).size} distinct: ${c.map(x => x.role).join(', ')}`);
+  check('every card has its own avatar',
+    c.length === 5 && new Set(c.map(x => x.avatar)).size === 5,
+    c.map(x => x.avatar).join(', '));
 
   await ctx.close();
 });
