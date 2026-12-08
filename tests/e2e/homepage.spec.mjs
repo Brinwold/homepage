@@ -6,8 +6,8 @@
 //
 // Rules this file follows:
 //  - Assert what a visitor sees or does, never the markup that produces it.
-//    A layout that moves the team block above the fold is a valid design, so the
-//    checks talk about "the people named on the page", not about selector paths.
+//    A layout that moves the address out of <footer> is a valid design, so the
+//    checks talk about "the one address on the page", not about a selector path.
 //  - No sleeps. Wait on observable state (load, networkidle, fonts.ready).
 //  - One broken section must not abort the run: each block is wrapped, and a
 //    throw is recorded as a failure with its message.
@@ -24,6 +24,7 @@ const PORT = Number(process.env.PORT || 8412);
 // Everything that inspects the deploy directory is skipped in that mode.
 const LOCAL = !process.env.BASE_URL;
 const BASE = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
+const ADDRESS = 'mailto:hello@brinwold.com';
 
 const results = [];
 const advisories = [];
@@ -88,19 +89,50 @@ await section('phone journey', async () => {
     h1Box ? `y ${Math.round(h1Box.y)}` : 'no box');
 
   // The one action. Layout is free to move it; the address is not.
-  // #23 retired the email CTA — Sam isn't standing up mail, so the page may not
-  // offer an address. The old "exactly one address" check is now its inverse:
-  // a stale mailto coming back is the failure mode, and it is checked on the
-  // rendered page and in the deploy directory so neither can drift.
   const mailtos = await page.$$eval('a[href^="mailto:"]', as => as.map(a => a.getAttribute('href')));
-  check('the page offers nobody an address to write to (#23)', mailtos.length === 0,
-    mailtos.length ? mailtos.join(', ') : 'no mailto links in the rendered page');
-  const promise = await page.evaluate(() => {
-    const t = document.body.innerText.replace(/\s+/g, ' ');
-    return (t.match(/\b(e-?mail|we'?ll reply|reply by|write to us|contact us)\b/i) || [null])[0];
+  check('there is exactly one address to write to', new Set(mailtos).size === 1, JSON.stringify([...new Set(mailtos)]));
+  check('the address is hello@brinwold.com', mailtos[0] === ADDRESS, String(mailtos[0]));
+  check('no other mailto anywhere on the page', mailtos.every(h => h === ADDRESS), `${mailtos.length} mailto link(s)`);
+
+  const cta = page.locator('a[href^="mailto:"]').first();
+  const ctaBox = await cta.boundingBox();
+  // WCAG 2.2 AA 2.5.8 is "24x24 OR enough spacing": a 24px-diameter circle
+  // centred on the target must not intersect another target. Asserting the size
+  // alone calls a lone link in a paragraph a failure when it conforms, so both
+  // limbs of the criterion are checked and the reason is reported.
+  const target = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('a[href], button, input, select, textarea')]
+      .map(el => ({ el, r: el.getBoundingClientRect(), tag: el.tagName.toLowerCase(), href: el.getAttribute('href') }))
+      .filter(t => t.r.width > 0 && t.r.height > 0);
+    const me = all.find(t => (t.href || '').startsWith('mailto:'));
+    if (!me) return null;
+    const cx = me.r.x + me.r.width / 2, cy = me.r.y + me.r.height / 2, R = 12;
+    const hits = [];
+    for (const t of all) {
+      if (t === me) continue;
+      const nx = Math.max(t.r.x, Math.min(cx, t.r.x + t.r.width));
+      const ny = Math.max(t.r.y, Math.min(cy, t.r.y + t.r.height));
+      if (Math.hypot(cx - nx, cy - ny) < R) hits.push(`${t.tag}:"${(t.el.innerText || '').trim().slice(0, 20)}"`);
+    }
+    const parentText = (me.el.parentElement?.innerText || '').trim();
+    return { w: me.r.width, h: me.r.height, hits,
+      inline: parentText.length > (me.el.innerText || '').trim().length };
   });
-  check('no copy promises a human will answer by email (#23)', !promise,
-    promise ? `found ${JSON.stringify(promise)}` : 'no email promise in the copy');
+  const bigEnough = !!target && target.w >= 24 && target.h >= 24;
+  check('address meets WCAG 2.2 AA 2.5.8 (size, or spacing around it)',
+    bigEnough || (!!target && target.hits.length === 0),
+    !target ? 'no address found'
+      : `${Math.round(target.w)}x${Math.round(target.h)}` +
+        (bigEnough ? '' : target.hits.length
+          ? `; 24px circle intersects ${target.hits.join(', ')}`
+          : `; undersized, but spaced 24px clear of every other target${target.inline ? ' and inline in text' : ''}`));
+  if (ctaBox && (ctaBox.height < 44 || ctaBox.width < 44)) {
+    note('address is under the 44x44 AAA thumb target', `${Math.round(ctaBox.width)}x${Math.round(ctaBox.height)}`);
+  }
+  if (ctaBox && ctaBox.y + ctaBox.height > 667) {
+    note('address is off-screen on a 375x667 phone on first paint',
+      `y ${Math.round(ctaBox.y)} (design call: no button by intent)`);
+  }
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.join(' | ') || 'none');
   check('no failed requests', failed.length === 0, failed.join(' | ') || 'none');
@@ -144,236 +176,7 @@ await section('phone journey', async () => {
   await ctx.close();
 });
 
-// ---------- B. The team block: who is behind the page (#23) ----------
-// Found by what it says, not by class names: the people a reader can scroll
-// through are the entries that each carry an image and a name, grouped under a
-// heading. A redesign may move, re-grid or rename everything around them.
-await section('team block', async () => {
-  for (const scheme of ['light', 'dark']) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
-    const page = await ctx.newPage();
-    const badImg = [];
-    page.on('response', r => {
-      if (r.request().resourceType() === 'image' && r.status() >= 400) badImg.push(`${r.status()} ${r.url()}`);
-    });
-    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-
-    const people = await page.evaluate(() => {
-      const lists = [...document.querySelectorAll('main *')].filter(el =>
-        [...el.children].filter(k => k.querySelector('img') && k.querySelector('h3')).length >= 3);
-      const list = lists.find(el => !lists.some(o => o !== el && o.contains(el)));
-      if (!list) return null;
-      return [...list.children].filter(k => k.querySelector('img') && k.querySelector('h3')).map(k => ({
-        name: (k.querySelector('h3').innerText || '').trim(),
-        role: (k.querySelectorAll('p')[0]?.innerText || '').trim(),
-        line: (k.querySelectorAll('p')[1]?.innerText || '').trim(),
-        alt: k.querySelector('img').getAttribute('alt'),
-      }));
-    });
-
-    if (scheme === 'light') {
-      check('the page names five people', !!people && people.length === 5,
-        people ? `${people.length}: ${people.map(p => p.name).join(', ')}` : 'no team block found');
-      const named = people || [];
-      check('every person has a name, a role and a line about them',
-        named.length > 0 && named.every(p => p.name && p.role && p.line),
-        named.map(p => `${p.name || '?'}/${p.role || '?'}/${p.line ? 'line' : '—'}`).join(' ') || 'nobody');
-      check('no two people share a name', new Set(named.map(p => p.name.toLowerCase())).size === named.length,
-        named.map(p => p.name).join(', ') || 'nobody');
-
-      // Outline: a screen reader user must be able to jump by heading, so the
-      // levels may not skip and the names must sit under a section heading.
-      const outline = await page.evaluate(() => {
-        const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h => ({
-          level: Number(h.tagName[1]), text: h.innerText.trim().slice(0, 40) }));
-        return hs;
-      });
-      const jumps = outline.filter((h, i) => i > 0 && h.level - outline[i - 1].level > 1);
-      check('headings never skip a level', jumps.length === 0,
-        jumps.map(h => `h${h.level} "${h.text}" after h${outline[outline.findIndex(o => o === h) - 1].level}`).join(', ') || `${outline.length} headings, all sequential`);
-      check('the page has exactly one H1', outline.filter(h => h.level === 1).length === 1,
-        outline.filter(h => h.level === 1).map(h => h.text).join(' | ') || 'none');
-      const names = new Set((named || []).map(p => p.name.toLowerCase()));
-      const nameHeads = outline.filter(h => names.has(h.text.toLowerCase()));
-      check('every name is a heading a screen reader can jump to', nameHeads.length === (named || []).length,
-        `${nameHeads.length}/${(named || []).length} names are headings`);
-
-      // The copy has to say what we are — five software agents and one person.
-      const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-      check('the copy says the team is agents plus one person',
-        /agents?/i.test(text) && /one person|a person|one human/i.test(text),
-        /five agents/i.test(text) ? 'says "five agents"' : 'mentions agents but not the split');
-      if (!/\bsix\b/i.test(text)) {
-        note('the roster shows the five agents and not the person',
-          'copy says "five agents and one person"; six people exist, five are pictured — design call');
-      }
-    }
-
-    if (people?.length) {
-      // Each avatar must load as a picture and be a different picture. Lazy
-      // loading means scroll to it, then read the decoded image, not the markup.
-      const sigs = [];
-      for (let i = 0; i < people.length; i++) {
-        const s = await page.evaluate(async (i) => {
-          const lists = [...document.querySelectorAll('main *')].filter(el =>
-            [...el.children].filter(k => k.querySelector('img') && k.querySelector('h3')).length >= 3);
-          const list = lists.find(el => !lists.some(o => o !== el && o.contains(el)));
-          const card = [...list.children].filter(k => k.querySelector('img') && k.querySelector('h3'))[i];
-          card.scrollIntoView({ block: 'center' });
-          const img = card.querySelector('img');
-          if (!img.complete) await new Promise(r => { img.onload = img.onerror = r; });
-          if (!img.naturalWidth) return { ok: false, why: 'did not decode' };
-          const c = document.createElement('canvas'); c.width = 8; c.height = 8;
-          const g = c.getContext('2d'); g.drawImage(img, 0, 0, 8, 8);
-          const px = g.getImageData(0, 0, 8, 8).data;
-          let sig = '';
-          for (let k = 0; k < px.length; k += 4) sig += `${px[k] >> 4}.${px[k + 1] >> 4}.${px[k + 2] >> 4}|`;
-          return { ok: true, w: img.naturalWidth, h: img.naturalHeight, sig };
-        }, i);
-        sigs.push(s);
-      }
-      if (scheme === 'light') {
-        check('every avatar loads and decodes', sigs.every(s => s.ok),
-          sigs.map((s, i) => `${people[i].name}: ${s.ok ? `${s.w}x${s.h}` : s.why}`).join(', '));
-        check('no two avatars are the same picture', new Set(sigs.map(s => s.sig)).size === sigs.length,
-          `${new Set(sigs.map(s => s.sig)).size}/${sigs.length} distinct`);
-        check('no avatar request failed', badImg.length === 0, badImg.join(', ') || 'all images 200');
-      }
-
-      // Rendered pixels, not CSS: a pale tile on a dark page is the "five glowing
-      // rectangles" failure, and it is only visible in the paint.
-      const glow = [];
-      for (let i = 0; i < people.length; i++) {
-        const box = await page.evaluate((i) => {
-          const lists = [...document.querySelectorAll('main *')].filter(el =>
-            [...el.children].filter(k => k.querySelector('img') && k.querySelector('h3')).length >= 3);
-          const list = lists.find(el => !lists.some(o => o !== el && o.contains(el)));
-          const card = [...list.children].filter(k => k.querySelector('img') && k.querySelector('h3'))[i];
-          card.scrollIntoView({ block: 'center' });
-          const r = card.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
-        }, i);
-        const buf = await page.screenshot({ clip: box });
-        const pct = await page.evaluate(async (d) => {
-          const img = new Image(); img.src = 'data:image/png;base64,' + d; await img.decode();
-          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-          const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-          const px = g.getImageData(0, 0, c.width, c.height).data;
-          let bright = 0, n = 0;
-          for (let k = 0; k < px.length; k += 4) {
-            const l = 0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2];
-            if (l > 200) bright++; n++;
-          }
-          return +(100 * bright / n).toFixed(1);
-        }, buf.toString('base64'));
-        glow.push({ name: people[i].name, pct });
-      }
-      const worst = Math.max(...glow.map(g => g.pct));
-      if (scheme === 'dark') {
-        check('avatars are not glowing tiles in dark mode', worst < 25,
-          `${glow.map(g => `${g.name} ${g.pct}%`).join(', ')} of pixels near-white`);
-      } else if (worst > 60) {
-        note('avatars read as pale tiles in light mode', `worst ${worst}% near-white pixels`);
-      }
-
-      // Contrast for every label in the block, at the AA threshold the criteria cite.
-      const contrast = await page.evaluate(() => {
-        const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-        const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-        const parse = s => { const m = (s || '').match(/[\d.]+/g) || []; return m.slice(0, 3).map(Number).concat(m[3] ? [Number(m[3])] : [1]); };
-        const bgOf = el => {
-          for (let e = el; e; e = e.parentElement) {
-            const c = parse(getComputedStyle(e).backgroundColor);
-            if (c.length === 4 && c[3] > 0.95) return c.slice(0, 3);
-          }
-          const b = parse(getComputedStyle(document.body).backgroundColor);
-          return b.slice(0, 3);
-        };
-        const lists = [...document.querySelectorAll('main *')].filter(el =>
-          [...el.children].filter(k => k.querySelector('img') && k.querySelector('h3')).length >= 3);
-        const list = lists.find(el => !lists.some(o => o !== el && o.contains(el)));
-        if (!list) return [];
-        const scope = list.closest('section') || list;
-        return [...scope.querySelectorAll('h2,h3,p,a,li')]
-          .filter(el => el.innerText.trim() && el.children.length === 0)
-          .map(el => {
-            const cs = getComputedStyle(el), fg = parse(cs.color), bg = bgOf(el);
-            const L1 = lum(...fg.slice(0, 3)), L2 = lum(...bg);
-            const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-            const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
-            const large = size >= 24 || (size >= 18.66 && bold);
-            return { text: el.innerText.trim().slice(0, 26), ratio: +ratio.toFixed(2), need: large ? 3 : 4.5 };
-          });
-      });
-      const below = contrast.filter(c => c.ratio < c.need);
-      check(`team labels meet AA contrast in ${scheme}`,
-        contrast.length > 0 && below.length === 0,
-        below.length ? below.map(c => `"${c.text}" ${c.ratio}:1 (needs ${c.need})`).join(', ')
-          : `${contrast.length} labels, lowest ${Math.min(...contrast.map(c => c.ratio))}:1`);
-    }
-
-    if (scheme === 'dark') {
-      await page.screenshot({ path: 'shots/team-1440-dark.png', fullPage: true });
-      shots.teamDark = 'shots/team-1440-dark.png';
-    } else {
-      await page.evaluate(() => {
-        const lists = [...document.querySelectorAll('main *')].filter(el =>
-          [...el.children].filter(k => k.querySelector('img') && k.querySelector('h3')).length >= 3);
-        const list = lists.find(el => !lists.some(o => o !== el && o.contains(el)));
-        list?.closest('section')?.scrollIntoView({ block: 'start' });
-      });
-      await page.screenshot({ path: 'shots/team-1440.png', fullPage: true });
-      shots.team = 'shots/team-1440.png';
-    }
-    await ctx.close();
-  }
-
-  // #23's first criterion is about the whole repo, not just the render: a
-  // mailto in a template or a stylesheet is the same broken promise.
-  if (LOCAL) {
-    const hits = [];
-    const walk = (dir) => {
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) { walk(p); continue; }
-        if (!/\.(html?|css|js|svg|txt|json)$/i.test(e.name)) continue;
-        const body = fs.readFileSync(p, 'utf8');
-        if (/mailto:|hello@brinwold/i.test(body)) hits.push(path.relative(ROOT, p));
-      }
-    };
-    walk(ROOT);
-    check('nothing in the deploy directory offers an email address (#23)', hits.length === 0,
-      hits.join(', ') || 'no mailto or address in any shipped file');
-  }
-
-  // Roster at the narrowest width: the cards may restack but must not overlap
-  // or clip the names — the 320px screenshot in the PR is a design shot, not proof.
-  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  const overlap = await page.evaluate(() => {
-    const lists = [...document.querySelectorAll('main *')].filter(el =>
-      [...el.children].filter(k => k.querySelector('img') && k.querySelector('h3')).length >= 3);
-    const list = lists.find(el => !lists.some(o => o !== el && o.contains(el)));
-    if (!list) return null;
-    const cards = [...list.children].filter(k => k.querySelector('img') && k.querySelector('h3'));
-    const boxes = cards.map(c => c.getBoundingClientRect());
-    const overlaps = [];
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i], b = boxes[j];
-      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) overlaps.push(`${i}/${j}`);
-    }
-    const clipped = boxes.filter(b => b.width < 100 || b.right > document.documentElement.clientWidth + 1).length;
-    return { cards: boxes.length, overlaps, clipped };
-  });
-  check('the team block still works on a 320px phone',
-    !!overlap && overlap.cards === 5 && overlap.overlaps.length === 0 && overlap.clipped === 0,
-    overlap ? `${overlap.cards} cards, ${overlap.overlaps.length} overlaps, ${overlap.clipped} clipped`
-      : 'no team block found');
-  await ctx.close();
-});
-
-// ---------- C. No horizontal scroll at any width ----------
+// ---------- B. No horizontal scroll at any width ----------
 await section('viewport sweep', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -398,7 +201,7 @@ await section('viewport sweep', async () => {
   await ctx.close();
 });
 
-// ---------- D. No JavaScript ----------
+// ---------- C. No JavaScript ----------
 await section('no-js', async () => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const page = await ctx.newPage();
@@ -408,7 +211,7 @@ await section('no-js', async () => {
   await ctx.close();
 });
 
-// ---------- E. What a link preview sees ----------
+// ---------- D. What a link preview sees ----------
 await section('share card', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -479,7 +282,7 @@ await section('share card', async () => {
   await ctx.close();
 });
 
-// ---------- F. Nothing in the deploy directory that isn't the site ----------
+// ---------- E. Nothing in the deploy directory that isn't the site ----------
 await section('deploy hygiene', async () => {
   if (!LOCAL) { note('deploy hygiene skipped', 'BASE_URL set — this check reads the local public/ directory'); return; }
   const walk = (dir, out = []) => {

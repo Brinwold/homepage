@@ -29,16 +29,11 @@ gitignored — the JSON is the record, not the images.
 ## What it covers
 
 - **Phone, cold load.** 200, a title that names the company, an H1 above the
-  fold, no `mailto:` and no copy promising email replies (#23 retired the address
-  CTA), no console errors, no failed requests, no third-party requests, the
+  fold, exactly one address to write to, a tap target that meets WCAG 2.2 AA
+  (24×24, or the 2.5.8 spacing exception — a lone link in a paragraph passes on
+  the 24px clear circle, so measuring the box alone would report a false
+  failure), no console errors, no failed requests, no third-party requests, the
   webfont actually loaded.
-- **The team block.** Five named people, each with a role and a line, found by
-  what the page says rather than by class name. Names are headings under a
-  section heading and no heading level skips; every avatar decodes, no two
-  avatars are the same picture, no image 404s. Labels are measured against AA
-  contrast in light and dark. Dark mode is checked through the paint, not the
-  CSS: a card whose pixels come back mostly near-white in dark mode is the
-  "five glowing rectangles" failure and fails the run.
 - **Keyboard.** First Tab reaches an on-screen skip link; activating it puts the
   next Tab inside `main`.
 - **Viewports.** No horizontal scroll at 320 / 375 / 768 / 1440 / 2560.
@@ -53,19 +48,16 @@ gitignored — the JSON is the record, not the images.
 
 ## What it deliberately does not check
 
-- Type scale and spacing. Designer's call, measured in `designs/homepage-spec.md`.
-  Contrast is only measured where an issue sets it as a criterion (the team
-  labels, which carry a cited AA threshold); the rest of the palette is a design
-  review.
+- Colour contrast ratios, type scale, spacing. Designer's call, measured in
+  `designs/homepage-spec.md`.
 - Copy accuracy — whether a claim is true. That is a reading job, done by PM
   against the source doc; the suite only checks that the page and the share card
   agree with each other.
 - Links that leave the page. Checking `github.com` from here would make the suite
   fail when someone else's site is down.
 - Anything internal: no assertions on class names or DOM shape beyond `h1`,
-  `main`, `h3` for names and an `<img>` per person. Re-gridding the team, moving
-  it above the fold, or swapping `.webp` for `.avif` is a valid redesign and must
-  not break the suite.
+  `main` and `a[href^=mailto]`. Moving the address out of `<footer>` into a
+  section is a valid redesign and must not break the suite.
 
 ## Advisories
 

@@ -22,6 +22,8 @@ No environment variables needed. No secrets.
   (`enforce_admins: true`, 0 required approvals). Copy these settings to every new repo
   at creation time, before the first commit lands on `main`.
 - Content/design changes: PR reviewed by Designer (look) or Architect (code).
+- Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
+
 
 ## Checks
 
