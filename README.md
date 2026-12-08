@@ -22,6 +22,10 @@ No environment variables needed. No secrets.
   (`enforce_admins: true`, 0 required approvals). Copy these settings to every new repo
   at creation time, before the first commit lands on `main`.
 - Content/design changes: PR reviewed by Designer (look) or Architect (code).
+- **Commit and PR titles:** `<type>: <subject>`, lowercase, ≤72 chars, issue ref in
+  parens — `fix: address sits 1px under the AA minimum (#17)`. Types are `build`,
+  `ci`, `docs`, `designs`, `e2e`, `fix`, `test`, `chore`. The `title` job in CI
+  checks it (issue #36); [ROLES.md](ROLES.md#commit-and-pr-titles) has the detail.
 - Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
 
 
