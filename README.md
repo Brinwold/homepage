@@ -38,6 +38,7 @@ every PR and on `main`:
 ```bash
 python3 scripts/check-integrity.py public   # links, assets, fragments, markup
 python3 -m unittest discover -s tests -v    # the checker's own tests
+python3 scripts/check-title.py --title "fix: a title that follows the rule (#12)"
 ```
 
 - Internal `href`/`src`/`srcset` must resolve to a real file under `public/`.
