@@ -17,9 +17,14 @@ contributors and one repo, and ceremony loses:
 
     fix: address sits 1px under the AA minimum (#17)
 
-The gate is the decision's regex, verbatim:
+The decision's regex, which is the floor this check must never fall below:
 
     ^(build|ci|docs|designs|e2e|fix|test|chore): .{1,72} \(#[0-9]+(, #[0-9]+)*\)$
+
+`problems()` decomposes that regex instead of matching it, so a failure can say
+what is wrong instead of just "no". Decomposing is only worth anything if the
+result is at least as strict, so `test_the_decision_regex_is_the_floor_the_checker_enforces`
+pins it: any title `problems()` accepts, the decision regex must accept too.
 
 Note its `.{1,72}` bounds the subject only; the line limit above is stricter
 and still applies, so a 72-character subject plus a ref will not fit. That is
@@ -66,35 +71,48 @@ TYPE_LINE = ", ".join(TYPES)
 SEPARATOR = re.compile(r"^(?P<head>[^:]*):(?P<rest>.*)$")
 # The decision on issue #36 makes the trailing ref mandatory; this is that
 # regex's tail, matched against the part after the colon so the `head` checks
-# can still say something useful about the type. The leading space is part of
-# the pattern, not an implementation detail: `fix: thing(#1)` is not the shape
-# the decision agreed, and a check that waves it through is not the gate.
-REF_AT_END = re.compile(r" \(#[0-9]+(?:, #[0-9]+)*\)$")
+# can still say something useful about the type. The `gap` group captures any
+# whitespace before the `(`: the decision requires exactly one plain space
+# there, and capturing it -- rather than baking the space into the pattern --
+# is what stops `fix: thing(#1)` from sailing through as a "subject" that
+# happens to end in something ref-shaped, and stops a tab or a pasted
+# non-breaking space from passing as that space.
+REF_TAIL = re.compile(r"(?P<gap>\s*)\((?P<ref>#[0-9]+(?:, #[0-9]+)*)\)$")
+
+MISSING_REF = (
+    "missing the issue ref: end the title with `(#N)`. Squash merge makes "
+    "this line the commit message on `main`, so an unlinked title lands as "
+    "an orphan commit (issue #36 decision)"
+)
 
 
 def ref_problems(rest: str) -> list[str]:
     """Is the issue ref present, well-formed and last? Empty list means yes."""
     text = rest.strip()
-    if REF_AT_END.search(text):
-        return []
-    if text.endswith(")"):
-        if re.search(r"\S\(#", text):
-            return ["put exactly one space before the ref: `<subject> (#12)`"]
-        if re.fullmatch(r"\(#[0-9]+(?:, #[0-9]+)*\)", text):
-            # A well-formed ref with nothing in front of it: the subject check
-            # already says the useful thing, so don't pile a second message on.
+    match = REF_TAIL.search(rest)
+    if match:
+        gap = match.group("gap")
+        if gap == " ":
             return []
+        if not gap.strip(" "):
+            # No gap at all, or more than one space: the shape is right, the
+            # count is not.
+            return ["put exactly one space before the ref: `<subject> (#12)`"]
         return [
-            "the issue ref at the end is malformed -- write `(#12)`, or "
-            "`(#12, #34)` for several: comma, one space, no space after the `#`"
+            "the space before the ref must be a plain space: "
+            "`<subject> (#12)` -- a tab or a pasted non-breaking space "
+            "is not that space"
         ]
+    if text.endswith(")"):
+        if "#" in text:
+            return [
+                "the issue ref at the end is malformed -- write `(#12)`, or "
+                "`(#12, #34)` for several: comma, one space, no space after the `#`"
+            ]
+        return [MISSING_REF]
     if "(#" in text:
         return ["put the issue ref last: `<subject> (#12)`"]
-    return [
-        "missing the issue ref: end the title with `(#N)`. Squash merge makes "
-        "this line the commit message on `main`, so an unlinked title lands as "
-        "an orphan commit (issue #36 decision)"
-    ]
+    return [MISSING_REF]
 
 
 def problems(title: str, *, require_ref: bool = True) -> list[str]:
@@ -137,9 +155,11 @@ def problems(title: str, *, require_ref: bool = True) -> list[str]:
         found.append(f"unknown type `{head}` -- use one of: {TYPE_LINE}")
 
     # The subject is the part between the colon and the ref; keeping the ref out
-    # of it is what lets `fix:thing (#1)` and `fix: thing (#1)` differ below.
-    ref_match = REF_AT_END.search(rest)
-    subject = (rest[: ref_match.start()] if ref_match else rest).strip()
+    # of it is what lets `fix:thing (#1)` and `fix: thing (#1)` differ below, and
+    # what makes a whitespace-only "subject" (`fix: \t(#1)`) empty rather than a
+    # string that merely looks like a ref.
+    ref_match = REF_TAIL.search(rest)
+    subject = (rest[: ref_match.start("gap")] if ref_match else rest).strip()
 
     if not rest:
         found.append("missing subject after `: `")

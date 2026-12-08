@@ -88,6 +88,11 @@ class Accepts(unittest.TestCase):
             "fix: spaces (# 6)",
             "fix: the address line(#6)",
             "fix: (#6)",
+            "fix: \t(#6)",
+            "fix: \u00a0(#6)",
+            "fix: \u2003(#6)",
+            "fix: \t (#6)",
+            "fix: no space(#6)",
             "Update the homepage (#7)",
         ]
         for title in samples:
@@ -135,6 +140,16 @@ class Rejects(unittest.TestCase):
         # leading space in the pattern, `fix: thing(#6)` sailed through and would
         # have landed on `main` as a commit nobody greps for.
         self.assertProblem("fix: the address line(#6)", "exactly one space before the ref")
+
+    def test_a_whitespace_subject_before_the_ref_is_rejected(self):
+        # QA round 2: `fix: \t(#1)`, `fix: \u00a0(#1)` and `fix: \u2003(#1)` sailed
+        # through, because the ref was only split off when the character before
+        # `(` was a literal space -- leaving a "subject" of `(#1)`, which is
+        # non-empty. The decision regex needs exactly one plain space there.
+        for gap in ("\t", "\u00a0", "\u2003", "\v", "\t "):
+            with self.subTest(gap=gap):
+                self.assertProblem(f"fix: {gap}(#6)", "space before the ref")
+                self.assertProblem(f"fix: thing{gap}(#6)", "space before the ref")
 
     def test_a_ref_with_no_subject_is_rejected(self):
         self.assertProblem("fix: (#6)", "missing subject")
