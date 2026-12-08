@@ -24,7 +24,6 @@ const PORT = Number(process.env.PORT || 8412);
 // Everything that inspects the deploy directory is skipped in that mode.
 const LOCAL = !process.env.BASE_URL;
 const BASE = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
-const ADDRESS = 'mailto:hello@brinwold.com';
 
 const results = [];
 const advisories = [];
@@ -88,51 +87,54 @@ await section('phone journey', async () => {
   check('H1 starts above the fold at 375x667', !!h1Box && h1Box.y >= 0 && h1Box.y < 667,
     h1Box ? `y ${Math.round(h1Box.y)}` : 'no box');
 
-  // The one action. Layout is free to move it; the address is not.
+  // #23 retired the email CTA: Sam is not setting up mail, so the page must not
+  // offer one. This counts what rendered, not what the template says.
   const mailtos = await page.$$eval('a[href^="mailto:"]', as => as.map(a => a.getAttribute('href')));
-  check('there is exactly one address to write to', new Set(mailtos).size === 1, JSON.stringify([...new Set(mailtos)]));
-  check('the address is hello@brinwold.com', mailtos[0] === ADDRESS, String(mailtos[0]));
-  check('no other mailto anywhere on the page', mailtos.every(h => h === ADDRESS), `${mailtos.length} mailto link(s)`);
+  check('the page offers no email address', mailtos.length === 0,
+    `${mailtos.length} mailto link(s)${mailtos.length ? ': ' + mailtos.join(', ') : ''}`);
 
-  const cta = page.locator('a[href^="mailto:"]').first();
-  const ctaBox = await cta.boundingBox();
+  // The action that replaced it: read the work. A visitor needs one real way off
+  // the page to the repo the copy is talking about.
+  const outbound = await page.$$eval('a[href]', as => as.map(a => ({
+    href: a.href, text: (a.innerText || a.getAttribute('aria-label') || '').trim(),
+    y: a.getBoundingClientRect().top }))
+    .filter(l => /^https?:/.test(l.href) && !l.href.startsWith(location.origin)));
+  const toRepo = outbound.filter(l => /^https:\/\/github\.com\/brinwold/i.test(l.href));
+  check('the page links out to the work it describes', toRepo.length >= 1,
+    toRepo.map(l => l.text || l.href).join(', ') || `outbound: ${outbound.map(l => l.href).join(', ') || 'none'}`);
+  check('no outbound link points somewhere unencrypted', outbound.every(l => l.href.startsWith('https://')),
+    outbound.filter(l => !l.href.startsWith('https://')).map(l => l.href).join(', ') || `${outbound.length} outbound link(s), all https`);
+  if (toRepo.length && toRepo.every(l => l.y > 667)) {
+    note('every link to the repo sits below the fold on a 375x667 phone',
+      `first at y ${Math.round(Math.min(...toRepo.map(l => l.y)))} (design call: no button by intent)`);
+  }
+
   // WCAG 2.2 AA 2.5.8 is "24x24 OR enough spacing": a 24px-diameter circle
-  // centred on the target must not intersect another target. Asserting the size
-  // alone calls a lone link in a paragraph a failure when it conforms, so both
-  // limbs of the criterion are checked and the reason is reported.
-  const target = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('a[href], button, input, select, textarea')]
-      .map(el => ({ el, r: el.getBoundingClientRect(), tag: el.tagName.toLowerCase(), href: el.getAttribute('href') }))
+  // centred on a target must not intersect another target. Asserting size alone
+  // calls a lone inline link a failure when it conforms, so both limbs are
+  // checked — on every target on the page, not just the one we used to care about.
+  const tap = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.disabled)
+      .map(el => ({ el, r: el.getBoundingClientRect() }))
       .filter(t => t.r.width > 0 && t.r.height > 0);
-    const me = all.find(t => (t.href || '').startsWith('mailto:'));
-    if (!me) return null;
-    const cx = me.r.x + me.r.width / 2, cy = me.r.y + me.r.height / 2, R = 12;
-    const hits = [];
-    for (const t of all) {
-      if (t === me) continue;
-      const nx = Math.max(t.r.x, Math.min(cx, t.r.x + t.r.width));
-      const ny = Math.max(t.r.y, Math.min(cy, t.r.y + t.r.height));
-      if (Math.hypot(cx - nx, cy - ny) < R) hits.push(`${t.tag}:"${(t.el.innerText || '').trim().slice(0, 20)}"`);
+    const label = t => `${t.el.tagName.toLowerCase()}:"${(t.el.innerText || t.el.getAttribute('aria-label') || '').trim().slice(0, 24)}"`;
+    const small = [];
+    for (const me of all) {
+      if (me.r.width >= 24 && me.r.height >= 24) continue;
+      const cx = me.r.x + me.r.width / 2, cy = me.r.y + me.r.height / 2, R = 12;
+      const hits = all.filter(t => {
+        if (t === me) return false;
+        const nx = Math.max(t.r.x, Math.min(cx, t.r.x + t.r.width));
+        const ny = Math.max(t.r.y, Math.min(cy, t.r.y + t.r.height));
+        return Math.hypot(cx - nx, cy - ny) < R;
+      });
+      if (hits.length) small.push(`${label(me)} ${Math.round(me.r.width)}x${Math.round(me.r.height)} within 24px of ${hits.map(label).join(' / ')}`);
     }
-    const parentText = (me.el.parentElement?.innerText || '').trim();
-    return { w: me.r.width, h: me.r.height, hits,
-      inline: parentText.length > (me.el.innerText || '').trim().length };
+    return { count: all.length, small };
   });
-  const bigEnough = !!target && target.w >= 24 && target.h >= 24;
-  check('address meets WCAG 2.2 AA 2.5.8 (size, or spacing around it)',
-    bigEnough || (!!target && target.hits.length === 0),
-    !target ? 'no address found'
-      : `${Math.round(target.w)}x${Math.round(target.h)}` +
-        (bigEnough ? '' : target.hits.length
-          ? `; 24px circle intersects ${target.hits.join(', ')}`
-          : `; undersized, but spaced 24px clear of every other target${target.inline ? ' and inline in text' : ''}`));
-  if (ctaBox && (ctaBox.height < 44 || ctaBox.width < 44)) {
-    note('address is under the 44x44 AAA thumb target', `${Math.round(ctaBox.width)}x${Math.round(ctaBox.height)}`);
-  }
-  if (ctaBox && ctaBox.y + ctaBox.height > 667) {
-    note('address is off-screen on a 375x667 phone on first paint',
-      `y ${Math.round(ctaBox.y)} (design call: no button by intent)`);
-  }
+  check('every tap target clears WCAG 2.2 AA 2.5.8 (24x24, or spaced clear)', tap.small.length === 0,
+    tap.small.join('; ') || `${tap.count} targets, all sized or spaced`);
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.join(' | ') || 'none');
   check('no failed requests', failed.length === 0, failed.join(' | ') || 'none');
@@ -282,7 +284,202 @@ await section('share card', async () => {
   await ctx.close();
 });
 
-// ---------- E. Nothing in the deploy directory that isn't the site ----------
+// ---------- E. The team block: five agents, said plainly (#23) ----------
+await section('team block', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+
+  const team = await page.evaluate(() => {
+    // Found by the words in its own heading, not by a class name: the roster is
+    // content, the wrapper is markup, and markup is free to change.
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    const h2 = [...document.querySelectorAll('h2')]
+      .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
+    const sec = h2 && h2.closest('section');
+    if (!sec) return null;
+    // A card is whatever wraps a name heading — not a tag name — so a list can
+    // become a grid of divs without failing a content check.
+    const cards = [...sec.querySelectorAll('h3')].map(h3 => {
+      const card = h3.parentElement;
+      return {
+        name: clean(h3.innerText),
+        role: clean([...card.querySelectorAll('p')].map(x => x.innerText)[0]),
+      };
+    });
+    const imgs = [...sec.querySelectorAll('img')].map(i => ({
+      src: i.getAttribute('src'), alt: i.getAttribute('alt'),
+      natural: [i.naturalWidth, i.naturalHeight],
+    }));
+    return {
+      heading: clean(h2.textContent), cards, imgs, body: clean(sec.innerText),
+      outline: [...document.querySelectorAll('h1,h2,h3,h4')].map(e => Number(e.tagName[1])),
+    };
+  });
+
+  if (!team) {
+    check('the page has a team section', false, 'no h2 names the team');
+  } else {
+    check('the page has a team section', true, `"${team.heading}"`);
+    check('the copy says we are agents, not people',
+      /agent/i.test(team.body) && /person/i.test(team.body),
+      /agent/i.test(team.body) ? 'names both agents and the one person' : 'copy never says we are agents');
+    check('five people are listed', team.cards.length === 5,
+      `${team.cards.length}: ${team.cards.map(c => c.name || '(no name)').join(', ')}`);
+    check('every card has a name and a role', team.cards.length > 0 && team.cards.every(c => c.name && c.role),
+      team.cards.filter(c => !c.name || !c.role).map(c => c.name || '(no name)').join(', ') || 'all complete');
+    const skip = team.outline.some((lvl, i) => i && lvl - team.outline[i - 1] > 1);
+    check('the heading outline never skips a level', !skip, `h${team.outline.join(', h')}`);
+    check('every card carries an avatar', team.imgs.length === team.cards.length,
+      `${team.imgs.length} image(s) for ${team.cards.length} card(s)`);
+    const badImg = team.imgs.filter(i => !i.natural[0] || i.natural[0] !== i.natural[1]);
+    check('every avatar loaded and is square', team.imgs.length > 0 && badImg.length === 0,
+      badImg.map(i => `${i.src} ${i.natural.join('x')}`).join(', ') || team.imgs.map(i => `${i.natural[0]}px`).join(', '));
+  }
+
+  // AA contrast for the prose in the block. Walks real text nodes rather than
+  // class names, so renaming a class cannot make this pass or fail.
+  const contrast = await page.evaluate(() => {
+    const nums = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const bgOf = el => {
+      for (let n = el; n; n = n.parentElement) {
+        const c = nums(getComputedStyle(n).backgroundColor);
+        if (c.length >= 3 && (c[3] === undefined || c[3] > 0)) return c;
+      }
+      return [255, 255, 255];
+    };
+    const h2 = [...document.querySelectorAll('h2')]
+      .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
+    const sec = h2 && h2.closest('section');
+    if (!sec) return [];
+    const out = [];
+    for (const el of sec.querySelectorAll('*')) {
+      const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(' ');
+      if (!own || !el.getBoundingClientRect().width) continue;
+      const cs = getComputedStyle(el);
+      const a = lum(nums(cs.color)), b = lum(bgOf(el));
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const px = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
+      out.push({ text: own.slice(0, 24), ratio: Math.round(ratio * 10) / 10,
+        need: (px >= 24 || (bold && px >= 18.66)) ? 3 : 4.5 });
+    }
+    return out;
+  });
+  const low = contrast.filter(c => c.ratio < c.need);
+  check('team text meets WCAG AA contrast', contrast.length > 0 && low.length === 0,
+    low.length ? low.map(c => `"${c.text}" ${c.ratio}:1 < ${c.need}:1`).join('; ')
+      : contrast.length ? `${contrast.length} text nodes, lowest ${Math.min(...contrast.map(c => c.ratio))}:1`
+        : 'no text found in the block');
+
+  await ctx.close();
+});
+
+// ---------- E2. The roster holds its shape: content, then layout at three widths ----------
+// What a visitor gets at a phone, a tablet and a desktop. Distances are measured
+// on the rendered page, so a card that is clipped, overlapping or pushed off the
+// viewport is a failure however it is built. The column counts are the design's
+// own promise (designs/homepage-spec.md: roster 5 columns >=48rem, 3 columns
+// 30-48rem, avatar-left rows below 30rem) — asserted as rows/columns, not as any
+// class or grid property.
+await section('team block layout', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+
+  const read = () => page.evaluate(() => {
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    const h2 = [...document.querySelectorAll('h2')]
+      .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
+    const sec = h2 && h2.closest('section');
+    if (!sec) return null;
+    const vw = document.documentElement.clientWidth;
+    const cards = [...sec.querySelectorAll('h3')].map((name, i) => {
+      const li = name.parentElement;
+      const r = li.getBoundingClientRect();
+      const paras = [...li.querySelectorAll('p')].map(p => clean(p.innerText));
+      const img = li.querySelector('img');
+      const clipped = [...li.querySelectorAll('h3,p')]
+        .some(el => el.scrollWidth > el.clientWidth + 1);
+      const ir = img && img.getBoundingClientRect();
+      const nr = name && name.getBoundingClientRect();
+      return {
+        i, top: Math.round(r.top), left: Math.round(r.left), right: r.right,
+        width: Math.round(r.width), height: Math.round(r.height),
+        clipped, name: clean(name && name.innerText), role: paras[0] || '', bio: paras[1] || '',
+        avatar: img ? img.getAttribute('src') : null,
+        avatarLeftOfName: !!(ir && nr) && ir.right <= nr.left + 1 && ir.width > 0,
+        offscreen: r.width <= 0 || r.left < -1 || r.right > vw + 1,
+      };
+    });
+    return { vw, cards };
+  });
+
+  for (const [w, h] of [[320, 568], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const t = await read();
+    if (!t) { check(`the roster renders at ${w}px`, false, 'no team section'); continue; }
+    const c = t.cards;
+
+    check(`all five roster cards render at ${w}px`,
+      c.length === 5 && c.every(x => x.width > 0 && !x.offscreen),
+      `${c.length} card(s)${c.filter(x => x.offscreen).map(x => ` #${x.i} ${x.left}..${Math.round(x.right)} of ${t.vw}`).join(',') || ''}`);
+    check(`no roster name or role is clipped at ${w}px`, c.every(x => !x.clipped),
+      c.filter(x => x.clipped).map(x => x.name || `#${x.i}`).join(', ') || `${c.length} cards, text fits`);
+
+    // Overlap is the failure a screenshot review misses: two cards can both look
+    // fine while the second sits on top of the first.
+    const overlap = [];
+    for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) {
+      const A = c[a], B = c[b];
+      const ox = Math.min(A.left + A.width, B.left + B.width) - Math.max(A.left, B.left);
+      const oy = Math.min(A.top + A.height, B.top + B.height) - Math.max(A.top, B.top);
+      if (ox > 1 && oy > 1) overlap.push(`${A.name || a} x ${B.name || b} (${ox}x${oy}px)`);
+    }
+    check(`roster cards do not overlap at ${w}px`, overlap.length === 0,
+      overlap.join('; ') || `${c.length} card boxes clear`);
+
+    if (w === 320) {
+      // Below 30rem the design is avatar beside the text, one card per row.
+      const rowsOneWide = c.every((x, i) => i === 0 || x.top > c[i - 1].top);
+      check('at 320px the roster is one card per row', rowsOneWide,
+        c.map(x => `#${x.i} y${x.top}`).join(' '));
+      check('at 320px every avatar sits beside its name', c.every(x => x.avatarLeftOfName),
+        c.filter(x => !x.avatarLeftOfName).map(x => x.name || `#${x.i}`).join(', ') || 'all beside');
+    }
+    if (w === 1440) {
+      const sameRow = c.every(x => Math.abs(x.top - c[0].top) <= 2);
+      const leftToRight = c.every((x, i) => i === 0 || x.left > c[i - 1].left);
+      check('at 1440px the roster reads as one row of five', sameRow && leftToRight,
+        c.map(x => `#${x.i} y${x.top} x${x.left}`).join(' '));
+    }
+  }
+
+  // Content, once: the roster is the only place the company says who is here, so
+  // a card that lost its sentence or borrowed its neighbour's face is a
+  // regression even though the markup still parses.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const t = await read();
+  const c = t ? t.cards : [];
+  check('every card says what that person does',
+    c.length === 5 && c.every(x => x.bio && x.bio.length > 20),
+    c.filter(x => !x.bio || x.bio.length <= 20).map(x => x.name || `#${x.i}`).join(', ')
+      || `${c.length} one-line descriptions, shortest ${Math.min(...c.map(x => x.bio.length))} chars`);
+  check('the five roles are all different',
+    c.length === 5 && new Set(c.map(x => x.role.toLowerCase())).size === 5,
+    `${new Set(c.map(x => x.role.toLowerCase())).size} distinct: ${c.map(x => x.role).join(', ')}`);
+  check('every card has its own avatar',
+    c.length === 5 && new Set(c.map(x => x.avatar)).size === 5,
+    c.map(x => x.avatar).join(', '));
+
+  await ctx.close();
+});
+
+// ---------- F. Nothing in the deploy directory that isn't the site ----------
 await section('deploy hygiene', async () => {
   if (!LOCAL) { note('deploy hygiene skipped', 'BASE_URL set — this check reads the local public/ directory'); return; }
   const walk = (dir, out = []) => {
@@ -297,6 +494,13 @@ await section('deploy hygiene', async () => {
   check('no debug or build artefacts in the deploy directory', stray.length === 0,
     stray.join(', ') || `${files.length} files, all presentational`);
   console.log('      deployed files: ' + files.join(', '));
+
+  // #23: no mailto: anywhere we ship. Rendered-page checks miss a link that a
+  // media query or JS hides, so the shipped files are read as text too.
+  const text = files.filter(f => /\.(html|css|svg|txt|js)$/i.test(f));
+  const offenders = text.filter(f => /mailto:/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  check('no mailto: in any shipped file', offenders.length === 0,
+    offenders.join(', ') || `${text.length} text file(s) scanned`);
 });
 
 await browser.close();

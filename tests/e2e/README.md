@@ -29,35 +29,45 @@ gitignored — the JSON is the record, not the images.
 ## What it covers
 
 - **Phone, cold load.** 200, a title that names the company, an H1 above the
-  fold, exactly one address to write to, a tap target that meets WCAG 2.2 AA
-  (24×24, or the 2.5.8 spacing exception — a lone link in a paragraph passes on
-  the 24px clear circle, so measuring the box alone would report a false
-  failure), no console errors, no failed requests, no third-party requests, the
-  webfont actually loaded.
+  fold, no email address (`#23` retired the CTA, so zero `mailto:` is the
+  assertion), one real https way off the page, a tap target that meets WCAG 2.2
+  AA 2.5.8 on every target, no console errors, no failed requests, no
+  third-party requests, the webfont actually loaded.
 - **Keyboard.** First Tab reaches an on-screen skip link; activating it puts the
   next Tab inside `main`.
 - **Viewports.** No horizontal scroll at 320 / 375 / 768 / 1440 / 2560.
 - **No JavaScript.** A static page must render without it.
+- **Team block.** Five cards, each with a name, a role and one line about what
+  that person does; the copy says five agents and one person, not five people;
+  the heading outline never skips a level; every avatar loaded, is square and
+  belongs to its own card; AA contrast on every text node in the block. The
+  roster also has to hold its shape — five cards on screen at 320 / 768 / 1440,
+  no clipped names or roles, no card overlapping another, one card per row with
+  the avatar beside the name on a phone, one row of five on a desktop.
 - **Share card.** No unscoped duplicate `<meta>`; the OG title is the page's own
   title or H1; `og:image` is absolute and 1200×630; canonical absolute; icon set
   declared and every icon it points at serves; an `.ico` really contains every
   size its `<link sizes>` claims.
 - **Deploy hygiene.** Nothing in `public/` except the site — a debug harness or a
-  probe file left in the deploy directory would ship to the domain. Skipped when
-  `BASE_URL` is set, since there is no local directory to read.
+  probe file left in the deploy directory would ship to the domain — and no
+  `mailto:` in any shipped text file, since a link hidden behind a media query
+  never shows up in a DOM query. Skipped when `BASE_URL` is set, since there is
+  no local directory to read.
 
 ## What it deliberately does not check
 
-- Colour contrast ratios, type scale, spacing. Designer's call, measured in
-  `designs/homepage-spec.md`.
+- Colour contrast outside the team block, type scale, spacing. Designer's call,
+  measured in `designs/homepage-spec.md`. The block is the exception because it
+  is dense prose on a tinted surface and #31 asked for that one measured.
 - Copy accuracy — whether a claim is true. That is a reading job, done by PM
   against the source doc; the suite only checks that the page and the share card
   agree with each other.
 - Links that leave the page. Checking `github.com` from here would make the suite
   fail when someone else's site is down.
-- Anything internal: no assertions on class names or DOM shape beyond `h1`,
-  `main` and `a[href^=mailto]`. Moving the address out of `<footer>` into a
-  section is a valid redesign and must not break the suite.
+- Anything internal: no assertions on class names or DOM shape. The team block is
+  found by the words in its own `h2`, and the roster is measured as rows, columns
+  and boxes, so moving a card, renaming a class or swapping the grid for flex
+  must not break the suite.
 
 ## Advisories
 
