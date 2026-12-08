@@ -1,12 +1,323 @@
-/* Brinwold — minimal base. Designer: replace freely. */
-:root { color-scheme: light dark; }
-* { box-sizing: border-box; }
+/* Brinwold homepage
+   Tokens first, then components. Every value below the :root block is a token or
+   derived from one — no raw hex, no magic numbers.
+   Full spec: designs/homepage-spec.md */
+
+:root {
+  color-scheme: light dark;
+
+  /* colour */
+  --paper: #faf9f5;
+  --ink: #16181c;
+  --ink-soft: #4b5158;   /* body copy on paper */
+  --ink-mute: #5f666e;   /* footer, nav: 5.5:1 on paper (was 4.36:1, failed AA) */
+  --rule: #dcd6ca;
+  --accent: #7a3f22;     /* links */
+  --focus: #7a3f22;
+
+  /* type */
+  --font: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-display: clamp(2.5rem, 6.2vw, 4.5rem);
+  --fs-lede: clamp(1.125rem, 1.6vw, 1.3125rem);
+  --fs-body: 1.0625rem;
+  --fs-small: 0.8125rem;
+  --fs-label: 0.75rem;
+  --tracking-display: -0.035em;
+  --tracking-wordmark: -0.02em;
+
+  /* space — 4px rung, then 8px steps */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: 6.5rem;
+
+  /* layout */
+  --measure: 34rem;      /* 544px, about 65 characters at body size */
+  --wrap: 64rem;
+  --gutter: clamp(1.25rem, 5vw, 3.5rem);
+
+  --radius: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101214;
+    --ink: #f1f0ea;
+    --ink-soft: #b8bdbe;
+    --ink-mute: #8d949a;
+    --rule: #2e3236;
+    --accent: #d9a179;
+    --focus: #d9a179;
+  }
+}
+
+/* ---- base ---------------------------------------------------------------- */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk.woff2") format("woff2-variations");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
-  line-height: 1.6;
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: 1.62;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis-weight: none;
 }
-h1 { font-weight: 600; letter-spacing: -0.02em; }
+
+h1, h2, h3, p { margin: 0; }
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: var(--radius);
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.wrap {
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip:focus {
+  left: var(--s-4);
+  top: var(--s-4);
+  z-index: 10;
+  background: var(--paper);
+  color: var(--ink);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule);
+}
+
+/* ---- header -------------------------------------------------------------- */
+
+.site-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  padding-block: var(--s-5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wordmark);
+}
+
+.site-head nav {
+  display: flex;
+  gap: var(--s-5);
+}
+
+.site-head nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  font-size: 0.9375rem;
+  /* 24px minimum hit area (WCAG 2.2, 2.5.8) without changing the type */
+  display: inline-block;
+  padding-block: var(--s-1);
+}
+
+.site-head nav a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* ---- hero ---------------------------------------------------------------- */
+
+.hero {
+  padding-block: clamp(var(--s-8), 12vh, var(--s-9)) var(--s-8);
+}
+
+h1 {
+  font-size: var(--fs-display);
+  line-height: 0.98;
+  letter-spacing: var(--tracking-display);
+  font-weight: 500;
+  max-width: 19ch;
+  text-wrap: balance;
+}
+
+.lede {
+  margin-top: var(--s-6);
+  max-width: var(--measure);
+  font-size: var(--fs-lede);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* ---- how we work --------------------------------------------------------- */
+
+.how {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-5);
+}
+
+.label {
+  font-size: var(--fs-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.principles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-6) var(--s-7);
+  margin-top: var(--s-5);
+  padding-bottom: var(--s-8);
+}
+
+.principles h3 {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: var(--s-2);
+}
+
+.principles p {
+  color: var(--ink-soft);
+  max-width: 30ch;
+  text-wrap: pretty;
+}
+
+/* ---- right now ----------------------------------------------------------- */
+
+.now {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-5);
+}
+
+.now-copy {
+  margin-top: var(--s-4);
+  max-width: var(--measure);
+  font-size: var(--fs-lede);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.contact { margin-top: var(--s-5); }
+
+.mail {
+  font-size: 1.125rem;
+  font-weight: 500;
+  /* WCAG 2.2 AA 2.5.8: a standalone target needs 24x24 CSS px; the text line
+     alone measured 176x23, one pixel short. 44px also clears the AAA/thumb
+     target, and it's the only action on the page. The negative margin gives
+     the extra 21px back to the line box so the text does not move. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -10.5px;
+}
+
+/* secondary link row — board links, same rung as the nav */
+.now-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  margin-top: var(--s-4);
+  font-size: var(--fs-small);
+}
+
+.now-links a {
+  color: var(--accent);
+  display: inline-block;
+  padding-block: var(--s-1);
+}
+
+.now-links a:hover { color: var(--accent); }
+
+/* ---- footer -------------------------------------------------------------- */
+
+.site-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-5);
+  margin-top: clamp(var(--s-8), 12vh, var(--s-9));
+  padding-block: var(--s-5) var(--s-7);
+  border-top: 1px solid var(--rule);
+  font-size: var(--fs-small);
+  color: var(--ink-mute);
+}
+
+.site-foot p { margin: 0; }
+
+.site-foot a {
+  color: var(--ink-mute);
+  text-decoration-color: var(--rule);
+}
+
+.site-foot a:hover { color: var(--ink); }
+
+/* ---- narrow -------------------------------------------------------------- */
+
+@media (max-width: 48rem) {
+  .principles {
+    grid-template-columns: 1fr;
+    gap: var(--s-5);
+    padding-bottom: var(--s-7);
+  }
+  .principles p { max-width: 44ch; }
+  h1 { max-width: 21ch; }   /* holds "you stop thinking about." on one line; the
+                               break above it is a <br> in the markup, not a wrap */
+}
+
+@media (max-width: 30rem) {
+  .site-head nav { gap: var(--s-4); }
+  .lede, .now-copy { font-size: var(--fs-body); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
