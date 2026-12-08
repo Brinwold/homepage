@@ -227,6 +227,73 @@ h1 {
   text-wrap: pretty;
 }
 
+/* ---- team ---------------------------------------------------------------- */
+
+.team {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-5);
+}
+
+.team-copy {
+  margin-top: var(--s-4);
+  max-width: var(--measure);
+  font-size: var(--fs-lede);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.roster {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-4);
+  margin: var(--s-6) 0 0;
+  padding: 0 0 var(--s-8);
+  list-style: none;
+}
+
+.roster img {
+  display: block;
+  width: 100%;
+  max-width: 7.5rem;
+  height: auto;
+  margin-bottom: var(--s-4);
+  border-radius: var(--radius);
+}
+
+.roster h3 {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.roster .role {
+  margin-top: var(--s-1);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.roster .does {
+  margin-top: var(--s-2);
+  max-width: 24ch;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* the tiles are pale by nature; on near-black they become the brightest
+   thing on the page. Dim them rather than repainting them, so the
+   characters keep their identity across schemes. */
+@media (prefers-color-scheme: dark) {
+  .roster img {
+    filter: brightness(0.84) saturate(0.92);
+  }
+}
+
 /* ---- right now ----------------------------------------------------------- */
 
 .now {
@@ -240,21 +307,6 @@ h1 {
   font-size: var(--fs-lede);
   line-height: 1.5;
   text-wrap: pretty;
-}
-
-.contact { margin-top: var(--s-5); }
-
-.mail {
-  font-size: 1.125rem;
-  font-weight: 500;
-  /* WCAG 2.2 AA 2.5.8: a standalone target needs 24x24 CSS px; the text line
-     alone measured 176x23, one pixel short. 44px also clears the AAA/thumb
-     target, and it's the only action on the page. The negative margin gives
-     the extra 21px back to the line box so the text does not move. */
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-block: -10.5px;
 }
 
 /* secondary link row — board links, same rung as the nav */
@@ -308,11 +360,39 @@ h1 {
   .principles p { max-width: 44ch; }
   h1 { max-width: 21ch; }   /* holds "you stop thinking about." on one line; the
                                break above it is a <br> in the markup, not a wrap */
+  .roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-5) var(--s-4);
+  }
 }
 
 @media (max-width: 30rem) {
   .site-head nav { gap: var(--s-4); }
-  .lede, .now-copy { font-size: var(--fs-body); }
+  .lede, .now-copy, .team-copy { font-size: var(--fs-body); }
+  /* two 136px columns at 320 squeezes the bios into four lines each and makes
+     the row taller than the hero. One column, avatar beside the text. */
+  .roster {
+    grid-template-columns: 1fr;
+    gap: var(--s-5);
+  }
+  .roster li {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    column-gap: var(--s-4);
+  }
+  .roster img {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: 3.5rem;
+    max-width: none;
+    margin-bottom: 0;
+    align-self: start;
+  }
+  .roster h3,
+  .roster .role,
+  .roster .does { grid-column: 2; }
+  .roster .role { margin-top: 0; }
+  .roster .does { margin-top: var(--s-1); max-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
