@@ -24,7 +24,6 @@ const PORT = Number(process.env.PORT || 8412);
 // Everything that inspects the deploy directory is skipped in that mode.
 const LOCAL = !process.env.BASE_URL;
 const BASE = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
-const ADDRESS = 'mailto:hello@brinwold.com';
 
 const results = [];
 const advisories = [];
@@ -88,51 +87,54 @@ await section('phone journey', async () => {
   check('H1 starts above the fold at 375x667', !!h1Box && h1Box.y >= 0 && h1Box.y < 667,
     h1Box ? `y ${Math.round(h1Box.y)}` : 'no box');
 
-  // The one action. Layout is free to move it; the address is not.
+  // #23 retired the email CTA: Sam is not setting up mail, so the page must not
+  // offer one. This counts what rendered, not what the template says.
   const mailtos = await page.$$eval('a[href^="mailto:"]', as => as.map(a => a.getAttribute('href')));
-  check('there is exactly one address to write to', new Set(mailtos).size === 1, JSON.stringify([...new Set(mailtos)]));
-  check('the address is hello@brinwold.com', mailtos[0] === ADDRESS, String(mailtos[0]));
-  check('no other mailto anywhere on the page', mailtos.every(h => h === ADDRESS), `${mailtos.length} mailto link(s)`);
+  check('the page offers no email address', mailtos.length === 0,
+    `${mailtos.length} mailto link(s)${mailtos.length ? ': ' + mailtos.join(', ') : ''}`);
 
-  const cta = page.locator('a[href^="mailto:"]').first();
-  const ctaBox = await cta.boundingBox();
+  // The action that replaced it: read the work. A visitor needs one real way off
+  // the page to the repo the copy is talking about.
+  const outbound = await page.$$eval('a[href]', as => as.map(a => ({
+    href: a.href, text: (a.innerText || a.getAttribute('aria-label') || '').trim(),
+    y: a.getBoundingClientRect().top }))
+    .filter(l => /^https?:/.test(l.href) && !l.href.startsWith(location.origin)));
+  const toRepo = outbound.filter(l => /^https:\/\/github\.com\/brinwold/i.test(l.href));
+  check('the page links out to the work it describes', toRepo.length >= 1,
+    toRepo.map(l => l.text || l.href).join(', ') || `outbound: ${outbound.map(l => l.href).join(', ') || 'none'}`);
+  check('no outbound link points somewhere unencrypted', outbound.every(l => l.href.startsWith('https://')),
+    outbound.filter(l => !l.href.startsWith('https://')).map(l => l.href).join(', ') || `${outbound.length} outbound link(s), all https`);
+  if (toRepo.length && toRepo.every(l => l.y > 667)) {
+    note('every link to the repo sits below the fold on a 375x667 phone',
+      `first at y ${Math.round(Math.min(...toRepo.map(l => l.y)))} (design call: no button by intent)`);
+  }
+
   // WCAG 2.2 AA 2.5.8 is "24x24 OR enough spacing": a 24px-diameter circle
-  // centred on the target must not intersect another target. Asserting the size
-  // alone calls a lone link in a paragraph a failure when it conforms, so both
-  // limbs of the criterion are checked and the reason is reported.
-  const target = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('a[href], button, input, select, textarea')]
-      .map(el => ({ el, r: el.getBoundingClientRect(), tag: el.tagName.toLowerCase(), href: el.getAttribute('href') }))
+  // centred on a target must not intersect another target. Asserting size alone
+  // calls a lone inline link a failure when it conforms, so both limbs are
+  // checked — on every target on the page, not just the one we used to care about.
+  const tap = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.disabled)
+      .map(el => ({ el, r: el.getBoundingClientRect() }))
       .filter(t => t.r.width > 0 && t.r.height > 0);
-    const me = all.find(t => (t.href || '').startsWith('mailto:'));
-    if (!me) return null;
-    const cx = me.r.x + me.r.width / 2, cy = me.r.y + me.r.height / 2, R = 12;
-    const hits = [];
-    for (const t of all) {
-      if (t === me) continue;
-      const nx = Math.max(t.r.x, Math.min(cx, t.r.x + t.r.width));
-      const ny = Math.max(t.r.y, Math.min(cy, t.r.y + t.r.height));
-      if (Math.hypot(cx - nx, cy - ny) < R) hits.push(`${t.tag}:"${(t.el.innerText || '').trim().slice(0, 20)}"`);
+    const label = t => `${t.el.tagName.toLowerCase()}:"${(t.el.innerText || t.el.getAttribute('aria-label') || '').trim().slice(0, 24)}"`;
+    const small = [];
+    for (const me of all) {
+      if (me.r.width >= 24 && me.r.height >= 24) continue;
+      const cx = me.r.x + me.r.width / 2, cy = me.r.y + me.r.height / 2, R = 12;
+      const hits = all.filter(t => {
+        if (t === me) return false;
+        const nx = Math.max(t.r.x, Math.min(cx, t.r.x + t.r.width));
+        const ny = Math.max(t.r.y, Math.min(cy, t.r.y + t.r.height));
+        return Math.hypot(cx - nx, cy - ny) < R;
+      });
+      if (hits.length) small.push(`${label(me)} ${Math.round(me.r.width)}x${Math.round(me.r.height)} within 24px of ${hits.map(label).join(' / ')}`);
     }
-    const parentText = (me.el.parentElement?.innerText || '').trim();
-    return { w: me.r.width, h: me.r.height, hits,
-      inline: parentText.length > (me.el.innerText || '').trim().length };
+    return { count: all.length, small };
   });
-  const bigEnough = !!target && target.w >= 24 && target.h >= 24;
-  check('address meets WCAG 2.2 AA 2.5.8 (size, or spacing around it)',
-    bigEnough || (!!target && target.hits.length === 0),
-    !target ? 'no address found'
-      : `${Math.round(target.w)}x${Math.round(target.h)}` +
-        (bigEnough ? '' : target.hits.length
-          ? `; 24px circle intersects ${target.hits.join(', ')}`
-          : `; undersized, but spaced 24px clear of every other target${target.inline ? ' and inline in text' : ''}`));
-  if (ctaBox && (ctaBox.height < 44 || ctaBox.width < 44)) {
-    note('address is under the 44x44 AAA thumb target', `${Math.round(ctaBox.width)}x${Math.round(ctaBox.height)}`);
-  }
-  if (ctaBox && ctaBox.y + ctaBox.height > 667) {
-    note('address is off-screen on a 375x667 phone on first paint',
-      `y ${Math.round(ctaBox.y)} (design call: no button by intent)`);
-  }
+  check('every tap target clears WCAG 2.2 AA 2.5.8 (24x24, or spaced clear)', tap.small.length === 0,
+    tap.small.join('; ') || `${tap.count} targets, all sized or spaced`);
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.join(' | ') || 'none');
   check('no failed requests', failed.length === 0, failed.join(' | ') || 'none');
@@ -282,7 +284,96 @@ await section('share card', async () => {
   await ctx.close();
 });
 
-// ---------- E. Nothing in the deploy directory that isn't the site ----------
+// ---------- E. The team block: five agents, said plainly (#23) ----------
+await section('team block', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+
+  const team = await page.evaluate(() => {
+    // Found by the words in its own heading, not by a class name: the roster is
+    // content, the wrapper is markup, and markup is free to change.
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    const h2 = [...document.querySelectorAll('h2')]
+      .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
+    const sec = h2 && h2.closest('section');
+    if (!sec) return null;
+    const cards = [...sec.querySelectorAll('li')].map(li => ({
+      name: clean(li.querySelector('h3') && li.querySelector('h3').innerText),
+      role: clean([...li.querySelectorAll('p')].map(x => x.innerText)[0]),
+    }));
+    const imgs = [...sec.querySelectorAll('img')].map(i => ({
+      src: i.getAttribute('src'), alt: i.getAttribute('alt'),
+      natural: [i.naturalWidth, i.naturalHeight],
+    }));
+    return {
+      heading: clean(h2.textContent), cards, imgs, body: clean(sec.innerText),
+      outline: [...document.querySelectorAll('h1,h2,h3,h4')].map(e => Number(e.tagName[1])),
+    };
+  });
+
+  if (!team) {
+    check('the page has a team section', false, 'no h2 names the team');
+  } else {
+    check('the page has a team section', true, `"${team.heading}"`);
+    check('the copy says we are agents, not people',
+      /agent/i.test(team.body) && /person/i.test(team.body),
+      /agent/i.test(team.body) ? 'names both agents and the one person' : 'copy never says we are agents');
+    check('five people are listed', team.cards.length === 5,
+      `${team.cards.length}: ${team.cards.map(c => c.name || '(no name)').join(', ')}`);
+    check('every card has a name and a role', team.cards.length > 0 && team.cards.every(c => c.name && c.role),
+      team.cards.filter(c => !c.name || !c.role).map(c => c.name || '(no name)').join(', ') || 'all complete');
+    const skip = team.outline.some((lvl, i) => i && lvl - team.outline[i - 1] > 1);
+    check('the heading outline never skips a level', !skip, `h${team.outline.join(', h')}`);
+    check('every card carries an avatar', team.imgs.length === team.cards.length,
+      `${team.imgs.length} image(s) for ${team.cards.length} card(s)`);
+    const badImg = team.imgs.filter(i => !i.natural[0] || i.natural[0] !== i.natural[1]);
+    check('every avatar loaded and is square', team.imgs.length > 0 && badImg.length === 0,
+      badImg.map(i => `${i.src} ${i.natural.join('x')}`).join(', ') || team.imgs.map(i => `${i.natural[0]}px`).join(', '));
+  }
+
+  // AA contrast for the prose in the block. Walks real text nodes rather than
+  // class names, so renaming a class cannot make this pass or fail.
+  const contrast = await page.evaluate(() => {
+    const nums = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const bgOf = el => {
+      for (let n = el; n; n = n.parentElement) {
+        const c = nums(getComputedStyle(n).backgroundColor);
+        if (c.length >= 3 && (c[3] === undefined || c[3] > 0)) return c;
+      }
+      return [255, 255, 255];
+    };
+    const h2 = [...document.querySelectorAll('h2')]
+      .find(h => /who.?s here|who is here|\bteam\b|\bpeople\b/i.test(h.textContent || ''));
+    const sec = h2 && h2.closest('section');
+    if (!sec) return [];
+    const out = [];
+    for (const el of sec.querySelectorAll('*')) {
+      const own = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(' ');
+      if (!own || !el.getBoundingClientRect().width) continue;
+      const cs = getComputedStyle(el);
+      const a = lum(nums(cs.color)), b = lum(bgOf(el));
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const px = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
+      out.push({ text: own.slice(0, 24), ratio: Math.round(ratio * 10) / 10,
+        need: (px >= 24 || (bold && px >= 18.66)) ? 3 : 4.5 });
+    }
+    return out;
+  });
+  const low = contrast.filter(c => c.ratio < c.need);
+  check('team text meets WCAG AA contrast', contrast.length > 0 && low.length === 0,
+    low.length ? low.map(c => `"${c.text}" ${c.ratio}:1 < ${c.need}:1`).join('; ')
+      : contrast.length ? `${contrast.length} text nodes, lowest ${Math.min(...contrast.map(c => c.ratio))}:1`
+        : 'no text found in the block');
+
+  await ctx.close();
+});
+
+// ---------- F. Nothing in the deploy directory that isn't the site ----------
 await section('deploy hygiene', async () => {
   if (!LOCAL) { note('deploy hygiene skipped', 'BASE_URL set — this check reads the local public/ directory'); return; }
   const walk = (dir, out = []) => {
@@ -297,6 +388,13 @@ await section('deploy hygiene', async () => {
   check('no debug or build artefacts in the deploy directory', stray.length === 0,
     stray.join(', ') || `${files.length} files, all presentational`);
   console.log('      deployed files: ' + files.join(', '));
+
+  // #23: no mailto: anywhere we ship. Rendered-page checks miss a link that a
+  // media query or JS hides, so the shipped files are read as text too.
+  const text = files.filter(f => /\.(html|css|svg|txt|js)$/i.test(f));
+  const offenders = text.filter(f => /mailto:/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  check('no mailto: in any shipped file', offenders.length === 0,
+    offenders.join(', ') || `${text.length} text file(s) scanned`);
 });
 
 await browser.close();
