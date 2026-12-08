@@ -78,7 +78,7 @@ For each unit, one row, and **`n/a` must carry a reason**. A blank cell is a hol
 | error | **never n/a** | every surface can fail: image 404, webfont fails, JS disabled, host 404. Name what the user sees. |
 | success | n/a today | nothing submits |
 
-The states that apply today and are currently undocumented: **webfont fallback** (what the wordmark looks like in `ui-sans-serif`), **image-missing** (what sits in a 136px tile when a webp doesn't load), **print**.
+The states that apply today and are currently undocumented: **webfont fallback** (what the wordmark looks like in `ui-sans-serif`), **image-missing** (what sits in a 120px roster tile when a webp doesn't load), **print**.
 
 ## 6. Breakpoints
 
