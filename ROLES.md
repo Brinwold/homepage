@@ -23,18 +23,26 @@ lanes from thread history. Source: issue #21, per Sam's roster.
 
 ## Commit and PR titles
 
-One line, one shape, `<type>: <subject>` — lowercase, at most 72 characters, the
-issue number in parentheses at the end when there is one:
+One line, one shape, `<type>: <subject> (#N)` — lowercase, at most 72 characters
+including the ref, and the issue number in parentheses at the end is
+**required**, not optional:
 
     fix: address sits 1px under the AA minimum (#17)
+
+Why required: the repo squash-merges, so the PR title *is* the commit message on
+`main`. A title with no ref becomes an orphan commit nobody can trace back to an
+issue. A PR that closes several issues lists them all — `(#12, #34)` — GitHub
+closes from the body's `closes:` lines regardless of merge method.
 
 Types, and only these: `build`, `ci`, `docs`, `designs`, `e2e`, `fix`, `test`,
 `chore`. No scopes (`fix(ui):`), no footers, no Conventional Commits proper. If a
 title needs more than that, the PR is doing too much.
 
 The `title` job in `.github/workflows/integrity.yml` checks every PR title (issue
-#36). It annotates rather than fails for its first week; after that a bad title
-blocks the merge. Commit subjects inside a PR are checked as an advisory line
-only — the PR title is the one that reaches `main`, so it is the one that counts.
+#36) against exactly that shape. It annotates rather than fails for its first
+week; after that a bad title blocks the merge, and a title with no ref is a bad
+title. Commit subjects inside a PR are checked as an advisory line only, and are
+not asked for a ref — the PR title is the one that reaches `main`, so it is the
+one that counts.
 
 Out of scope: changing who does what. This records the current arrangement.

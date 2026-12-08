@@ -32,6 +32,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Action majors, not SHAs. Current as of 2026-12-08 against the releases
+      # API: checkout v7, setup-python v7 (this job and the title job below).
+      # The Node-20 deprecation GitHub annotates on older runs came from
+      # upload-artifact@v4 in the e2e workflow -- node20, while v7 is node24 --
+      # not from anything in this file.
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7

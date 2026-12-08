@@ -1,27 +1,42 @@
 #!/usr/bin/env python3
-"""Check a title against the repo convention: `<type>: <subject>`.
+r"""Check a title against the repo convention: `<type>: <subject> (#NN)`.
 
 Issue #36. The convention is deliberately tiny, because we have five
 contributors and one repo, and ceremony loses:
 
-    <type>: <subject>
+    <type>: <subject> (#NN)
 
   * type     one of build, ci, docs, designs, e2e, fix, test, chore
   * subject  lowercase first word, imperative, no trailing period
   * length   the whole line is at most 72 characters
-  * issue    `(#NN)` at the end when the change has an issue
+  * issue    `(#NN)` at the end is **required** -- `(#12)`, or `(#12, #34)`
+             for a PR that closes more than one. Squash merge makes the PR
+             title the commit message on `main`, so a title with no ref lands
+             as an orphan commit nobody can trace (issue #36 decision,
+             2026-12-08T22:34Z).
 
     fix: address sits 1px under the AA minimum (#17)
+
+The gate is the decision's regex, verbatim:
+
+    ^(build|ci|docs|designs|e2e|fix|test|chore): .{1,72} \(#[0-9]+(, #[0-9]+)*\)$
+
+Note its `.{1,72}` bounds the subject only; the line limit above is stricter
+and still applies, so a 72-character subject plus a ref will not fit. That is
+deliberate -- `git log --oneline` wraps around 72 and the repo has said so
+since the convention landed. If the two ever really disagree, the line limit
+is the one to argue about, not the required ref.
 
 No scopes, no footers, no Conventional Commits proper. If a title needs more
 than that, the PR is doing too much.
 
 Why the title and not the commits: with squash merges the PR title *is* the
 commit message on `main`, so this one check covers the whole history we write
-from here on. Commit subjects inside the PR are checked too, but only as an
-advisory line (`--advisory-commits`) -- they never fail the build, because a
-squash throws them away. The reverse of that is the day the repo stops
-squashing; if that ever happens, this flag is the thing to flip.
+from here on -- which is also why the issue ref is required here and nowhere
+else. Commit subjects inside the PR are checked too, but only as an advisory
+line (`--advisory-commits`) -- they never fail the build and the ref is not
+required of them, because a squash throws them away and old branches predate
+the rule. If the repo ever stops squashing, this flag is the thing to flip.
 
 Usage:
   python3 scripts/check-title.py --title "fix: thing (#12)"
@@ -49,10 +64,38 @@ MAX_ANNOTATIONS = 10
 
 TYPE_LINE = ", ".join(TYPES)
 SEPARATOR = re.compile(r"^(?P<head>[^:]*):(?P<rest>.*)$")
+# The decision on issue #36 makes the trailing ref mandatory; this is that
+# regex's tail, matched against the part after the colon so the `head` checks
+# can still say something useful about the type.
+REF_AT_END = re.compile(r"\(#[0-9]+(, #[0-9]+)*\)$")
 
 
-def problems(title: str) -> list[str]:
-    """Every way `title` breaks the convention. Empty list means it is fine."""
+def ref_problems(rest: str) -> list[str]:
+    """Is the issue ref present, well-formed and last? Empty list means yes."""
+    text = rest.strip()
+    if REF_AT_END.search(text):
+        return []
+    if text.endswith(")"):
+        return [
+            "the issue ref at the end is malformed -- write `(#12)`, or "
+            "`(#12, #34)` for several, with no space after the `#`"
+        ]
+    if "(#" in text:
+        return ["put the issue ref last: `<subject> (#12)`"]
+    return [
+        "missing the issue ref: end the title with `(#N)`. Squash merge makes "
+        "this line the commit message on `main`, so an unlinked title lands as "
+        "an orphan commit (issue #36 decision)"
+    ]
+
+
+def problems(title: str, *, require_ref: bool = True) -> list[str]:
+    """Every way `title` breaks the convention. Empty list means it is fine.
+
+    `require_ref=False` is for the advisory pass over commit subjects: history
+    predates the rule and a squash merge throws those subjects away, so only the
+    PR title -- the line that actually reaches `main` -- is held to the ref.
+    """
     found: list[str] = []
     title = title.strip()
 
@@ -68,10 +111,12 @@ def problems(title: str) -> list[str]:
     match = SEPARATOR.match(title)
     if not match:
         # The most common miss is a bare subject, so name the expected shape.
-        return found + [f"expected `<type>: <subject>` with type one of: {TYPE_LINE}"]
+        return found + [
+            f"expected `<type>: <subject>` with type one of: {TYPE_LINE}, "
+            "and the required issue ref `(#N)` at the end"
+        ]
 
     head, rest = match.group("head"), match.group("rest")
-    subject = rest.strip()
 
     if "(" in head or ")" in head:
         found.append(
@@ -83,6 +128,11 @@ def problems(title: str) -> list[str]:
     elif head not in TYPES:
         found.append(f"unknown type `{head}` -- use one of: {TYPE_LINE}")
 
+    # The subject is the part between the colon and the ref; keeping the ref out
+    # of it is what lets `fix:thing (#1)` and `fix: thing (#1)` differ below.
+    ref_match = REF_AT_END.search(rest)
+    subject = (rest[: ref_match.start()] if ref_match else rest).strip()
+
     if not rest:
         found.append("missing subject after `: `")
     elif not rest.startswith(" "):
@@ -93,6 +143,9 @@ def problems(title: str) -> list[str]:
         found.append(f"subject starts with a capital: `{subject[:1].lower()}{subject[1:]}`")
     elif subject.endswith("."):
         found.append("drop the trailing period")
+
+    if require_ref:
+        found.extend(ref_problems(rest))
 
     return found
 
@@ -135,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         bad = 0
         shown = 0
         for subject in subjects:
-            found = problems(subject)
+            found = problems(subject, require_ref=False)
             if found:
                 bad += 1
                 if shown < MAX_ANNOTATIONS:

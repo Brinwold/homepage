@@ -4,7 +4,8 @@
 A title check that never fails is worse than none, because the convention then
 looks enforced while `main` quietly fills with `Update stuff`. Every case below
 asserts the failure it is supposed to produce, including the ones that would
-tempt a reviewer to loosen the rule (acronyms, issue refs, numbers).
+tempt a reviewer to loosen the rule (acronyms, numbers, and -- since the #36
+squash decision -- a title with no issue ref at all).
 
 Run: python3 -m unittest discover -s tests -v
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import re
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -49,15 +51,58 @@ class Accepts(unittest.TestCase):
     def test_every_type_in_the_fixed_list(self):
         for kind in check_title.TYPES:
             with self.subTest(kind=kind):
-                self.assertEqual(check_title.problems(f"{kind}: something happens"), [])
+                self.assertEqual(check_title.problems(f"{kind}: something happens (#12)"), [])
 
-    def test_no_issue_ref_is_fine(self):
-        self.assertEqual(check_title.problems("docs: add a note about the deploy"), [])
+    def test_a_pr_can_close_more_than_one_issue(self):
+        # Multi-issue PRs are fine -- the decision comment says so explicitly.
+        self.assertEqual(check_title.problems("ci: run both suites (#12, #34)"), [])
+
+    def test_a_subject_with_brackets_is_fine_when_the_ref_is_last(self):
+        self.assertEqual(
+            check_title.problems("fix: drop the 8px (AA) minimum (#17)"), []
+        )
 
     def test_exactly_72_characters_is_fine(self):
-        title = "fix: " + "a" * (check_title.MAX_LENGTH - len("fix: "))
+        title = "fix: " + "a" * (check_title.MAX_LENGTH - len("fix: ") - len(" (#1)")) + " (#1)"
         self.assertEqual(len(title), 72)
         self.assertEqual(check_title.problems(title), [])
+
+    def test_the_decision_regex_is_the_floor_the_checker_enforces(self):
+        # The regex from the #36 decision comment, verbatim. The checker adds the
+        # repo's older style rules on top (lowercase, no trailing period, one
+        # space), so it is allowed to be stricter -- but it must never accept a
+        # title the decision's regex would reject, or the code and the decision
+        # have drifted apart.
+        decision = re.compile(
+            r"^(build|ci|docs|designs|e2e|fix|test|chore): .{1,72} \(#[0-9]+(, #[0-9]+)*\)$"
+        )
+        samples = [
+            "fix: address sits 1px under the AA minimum (#17)",
+            "chore: bump the runners (#12, #34)",
+            "docs: note the deploy (#1)",
+            "fix: drop the 8px (AA) minimum (#17)",
+            "fix: no ref at all",
+            "feat: a type we do not have (#3)",
+            "fix: trailing period. (#4)",
+            "fix: ref in the wrong place (#5) and more",
+            "fix: spaces (# 6)",
+            "Update the homepage (#7)",
+        ]
+        for title in samples:
+            with self.subTest(title=title):
+                if not check_title.problems(title):
+                    self.assertTrue(decision.match(title), f"{title!r} passed but the decision rejects it")
+        # And the two failures the decision names explicitly do fail.
+        for title in ("fix: no ref at all", "feat: a type we do not have (#3)"):
+            self.assertTrue(check_title.problems(title), title)
+
+    def test_a_long_subject_plus_the_ref_breaks_the_line_limit(self):
+        # The decision's `.{1,72}` bounds the subject, but the repo's line limit
+        # is 72 including the required ref -- the stricter rule wins, and it says
+        # so instead of silently truncating anything.
+        title = "fix: " + "a" * 72 + " (#1)"
+        found = check_title.problems(title)
+        self.assertTrue(any("limit is 72" in f for f in found), found)
 
 
 class Rejects(unittest.TestCase):
@@ -68,6 +113,20 @@ class Rejects(unittest.TestCase):
             any(fragment in problem for problem in found),
             f"expected {fragment!r} in {found} for {title!r}",
         )
+
+    def test_a_title_without_a_ref_is_rejected(self):
+        # The whole point of the change on #36: squash makes the title the commit
+        # message, so an unlinked title is an orphan commit on main.
+        self.assertProblem("docs: add a note about the deploy", "missing the issue ref")
+        self.assertProblem("fix: address sits 1px low", "missing the issue ref")
+
+    def test_a_malformed_ref_is_rejected(self):
+        self.assertProblem("fix: address sits low (# 12)", "malformed")
+        self.assertProblem("fix: address sits low (#12,)", "malformed")
+        self.assertProblem("fix: address sits low (#abc)", "malformed")
+
+    def test_the_ref_has_to_be_last(self):
+        self.assertProblem("fix: address sits low (#12) and more", "put the issue ref last")
 
     def test_bare_subject_with_no_type(self):
         self.assertProblem("Update the homepage", "expected `<type>: <subject>`")
@@ -134,6 +193,13 @@ class Modes(unittest.TestCase):
 
 
 class AdvisoryCommits(unittest.TestCase):
+    def test_commit_subjects_do_not_need_the_issue_ref(self):
+        # Old branches predate the rule and a squash throws these subjects away.
+        # Requiring a ref here would bury the one warning that matters.
+        code, out = run(["--advisory-commits"], stdin="fix: one\nci: two\n")
+        self.assertEqual(code, 0)
+        self.assertIn("0 of 2", out)
+
     def test_commit_subjects_never_fail_the_build(self):
         stdin = "Update stuff\nMerge branch 'x' into y\nfix: a real one (#9)\n"
         code, out = run(["--advisory-commits"], stdin=stdin)
