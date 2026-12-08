@@ -21,15 +21,16 @@ curious, not shopping.
 
 **Lede**
 
-> Brinwold is a small software company. We build a few things at a time with tools that
-> have already proved themselves, and hand them over in a state you can run without us.
+> Brinwold is a small software company. Whatever we ship will arrive with its docs, its
+> tests, and a deploy you can run without us.
 
 **How we work** — three columns
 
 1. **Boring on purpose** — The interesting part should be your problem, not our stack.
 2. **Small by choice** — A few projects at a time. The people who write the code answer
    your email.
-3. **Yours to keep** — Docs, tests, and a deploy you can run yourself. No lock-in.
+3. **Yours to keep** — No lock-in. Standard tools, a normal repo, and nothing in the
+   middle that only we can operate.
 
 **Right now**
 
@@ -43,6 +44,14 @@ colour, `mailto:` linked. No button: a button *and* an address are two ways to d
 thing, and the button is the one that looks like a promise.
 
 **Footer** — `© 2026 Brinwold` left, `github.com/Brinwold` right.
+
+## First screen: no present-tense claims
+
+The lede used to read "We build a few things at a time ... and hand them over in a state
+you can run without us", which asserts an operating practice we have not run yet. It is
+now a commitment in the future tense: *whatever we ship will arrive with its docs, its
+tests, and a deploy you can run without us.* Same confidence, no invented track record.
+The PM's rule: the first screen is not allowed to claim history it doesn't have.
 
 ## Why the H1 is a belief, not a claim
 

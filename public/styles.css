@@ -86,7 +86,7 @@ body {
   font-synthesis-weight: none;
 }
 
-h1, h2, p { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 
 a {
   color: var(--accent);
@@ -211,7 +211,7 @@ h1 {
   padding-bottom: var(--s-8);
 }
 
-.principles h2 {
+.principles h3 {
   font-size: var(--fs-body);
   font-weight: 600;
   letter-spacing: -0.01em;
