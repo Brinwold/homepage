@@ -44,14 +44,10 @@ python3 -m unittest discover -s tests -v    # the checker's own tests
   and a network check is the slowest thing in a 2-minute budget. If we ever want
   external link checking it belongs in a nightly job, not on `pull_request`.
 
-The workflow is `ci/github-workflows/integrity.yml` (stdlib Python only, no
-dependencies, runs in well under a second locally). It is **staged** there, not
-installed: this app cannot push files under `.github/workflows` — the ref update
-is rejected without the `workflows` permission on the installation. To activate
-it, once that grant exists (or by hand):
-
-```bash
-git mv ci/github-workflows/integrity.yml .github/workflows/integrity.yml
-```
+The workflow lives at `.github/workflows/integrity.yml` (stdlib Python only, no
+dependencies, runs in well under a second locally). It runs on every PR and on
+`main` push, and can be triggered by hand via `workflow_dispatch`. Until issue #8
+it was staged at `ci/github-workflows/integrity.yml`, where GitHub never read it;
+issue #8 records the move and the remaining repo-admin step.
 
 Then add `links and markup` as a required status check on `main` (issue #11).
