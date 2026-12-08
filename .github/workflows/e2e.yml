@@ -1,8 +1,17 @@
 name: e2e
 
-# The journey suite lives in tests/e2e and exits non-zero on failure.
-# Until this file existed, nothing ran it: a red suite on main was found by a
-# human, not by CI (that is how #31 stayed red). Closes #34.
+# The journey suite lives in tests/e2e (plain node + playwright, 60 checks) and
+# exits non-zero on failure. Nothing ran it before this file existed, so a red
+# suite on main was found by a human (that is how #31 stayed red).
+#
+# Run contract, measured in a clean clone of main on 2026-12-08 (issue #34):
+#   npm ci (1s) -> npx playwright install --with-deps chromium (23s) ->
+#   npm test (9-10s, 60/60, exit 0). No env vars, no secrets, no dev server:
+#   the spec serves public/ itself on 127.0.0.1:8412 and fetches nothing.
+#   Whole job is ~35s.
+#
+# Required-status-check setup is a repo-admin action, tracked on issue #34.
+# The context branch protection needs is the job name: `e2e`.
 
 on:
   pull_request:
@@ -13,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,25 +33,28 @@ jobs:
       run:
         working-directory: tests/e2e
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: tests/e2e/package-lock.json
 
+      # npm ci, never a floating install: the lockfile is the contract.
       - name: Install dependencies
         run: npm ci
 
       - name: Install chromium
         run: npx playwright install --with-deps chromium
 
+      # No `|| true` and no continue-on-error: a red suite has to fail the job.
       - name: Run the journey suite
         run: npm test
 
       # On failure the JSON results and the screenshots are the only useful
-      # thing left, and the run logs scroll away.
+      # thing left, and the run log scrolls away. There is no test runner here,
+      # so there is no playwright-report/, trace or video to collect.
       - name: Keep results and screenshots
         if: failure()
         uses: actions/upload-artifact@v4
@@ -51,4 +63,5 @@ jobs:
           path: |
             tests/e2e/results*.json
             tests/e2e/shots/
+          retention-days: 7
           if-no-files-found: ignore
