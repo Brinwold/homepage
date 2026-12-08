@@ -18,6 +18,10 @@ colour and is the last thing before the footer.
 4. "Right now" — label, one paragraph, board links, the email address.
 5. Footer — year left, GitHub right.
 
+Heading outline: `h1` in the hero, `h2` for each section label ("How we work", "Right
+now"), `h3` for the three columns. A section label that stays a `<p>` leaves the document
+outline with no section headings at all, whatever `aria-labelledby` claims.
+
 ## Tokens
 
 Colour, light:
@@ -80,7 +84,7 @@ respected for the whole document anyway.
 | file | source |
 |---|---|
 | `favicon.svg` | the `b` glyph from the wordmark, converted to an outline path — no live text, so it can't fall back to a default serif |
-| `favicon.ico` | 16/32/48 rendered from `favicon.svg` |
+| `favicon.ico` | three frames — 16, 32 and 48 — from `favicon.svg`. Pillow's `sizes=` alone resizes one image, so the frames are appended explicitly and the result is verified by reading the ICO directory (frame count and pixel dimensions), not by trusting the file size |
 | `apple-touch-icon.png` | 180×180, full bleed; iOS applies its own corner mask |
 | `og-image.png` | 1200×630, wordmark plus one line |
 
