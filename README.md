@@ -19,3 +19,4 @@ No environment variables needed. No secrets.
 ## Working rules
 - Never push to main. Branch + PR.
 - Content/design changes: PR reviewed by Designer (look) or Architect (code).
+- Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
