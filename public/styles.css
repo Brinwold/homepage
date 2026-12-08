@@ -157,6 +157,9 @@ a:hover { text-decoration-thickness: 2px; }
   color: var(--ink-soft);
   text-decoration: none;
   font-size: 0.9375rem;
+  /* 24px minimum hit area (WCAG 2.2, 2.5.8) without changing the type */
+  display: inline-block;
+  padding-block: var(--s-1);
 }
 
 .site-head nav a:hover {
@@ -255,7 +258,11 @@ h1 {
   font-size: var(--fs-small);
 }
 
-.now-links a { color: var(--accent); }
+.now-links a {
+  color: var(--accent);
+  display: inline-block;
+  padding-block: var(--s-1);
+}
 
 .now-links a:hover { color: var(--accent); }
 
