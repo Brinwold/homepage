@@ -3,15 +3,98 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Brinwold</title>
-  <meta name="description" content="Brinwold — small software company. Boring, proven tech that doesn't page you at 3am.">
-  <link rel="stylesheet" href="styles.css">
+
+  <title>Brinwold — the software you stop thinking about</title>
+  <meta name="description" content="Brinwold is a small software company. Whatever we ship will arrive with its docs, its tests, and a deploy you can run without us.">
+  <link rel="canonical" href="https://brinwold.com/">
+
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://brinwold.com/">
+  <meta property="og:site_name" content="Brinwold">
+  <meta property="og:title" content="Brinwold — the software you stop thinking about">
+  <meta property="og:description" content="Brinwold is a small software company. Whatever we ship will arrive with its docs, its tests, and a deploy you can run without us.">
+  <meta property="og:image" content="https://brinwold.com/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Brinwold — the software you stop thinking about.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Brinwold — the software you stop thinking about">
+  <meta name="twitter:description" content="Brinwold is a small software company. Whatever we ship will arrive with its docs, its tests, and a deploy you can run without us.">
+  <meta name="twitter:image" content="https://brinwold.com/og-image.png">
+  <meta name="twitter:image:alt" content="Brinwold — the software you stop thinking about.">
+
+  <link rel="preload" href="/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <main>
-    <h1>Brinwold</h1>
-    <p>Small software company. We build solid things with boring, proven tech.</p>
-    <!-- TODO(design): real copy + layout by Designer -->
-  </main>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="wrap">
+    <header class="site-head">
+      <a class="wordmark" href="/" aria-label="Brinwold, home">brinwold</a>
+      <nav aria-label="Elsewhere">
+        <a href="https://github.com/Brinwold">GitHub</a>
+        <a href="#contact">Email</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <h1>The software<br>
+          you stop thinking about.</h1>
+        <p class="lede">
+          Brinwold is a small software company. Whatever we ship will arrive with its
+          docs, its tests, and a deploy you can run without us.
+        </p>
+      </section>
+
+      <section class="how" aria-labelledby="how">
+        <h2 class="label" id="how">How we work</h2>
+        <div class="principles">
+          <div>
+            <h3>Boring on purpose</h3>
+            <p>The interesting part should be your problem, not our stack.</p>
+          </div>
+          <div>
+            <h3>Small by choice</h3>
+            <p>A few projects at a time. The people who write the code answer your email.</p>
+          </div>
+          <div>
+            <h3>Yours to keep</h3>
+            <p>No lock-in. Standard tools, a normal repo, and nothing in the middle that only we can operate.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="now" aria-labelledby="now">
+        <h2 class="label" id="now">Right now</h2>
+        <p class="now-copy">
+          We&rsquo;re choosing our first product in public and writing down the reasons.
+          The retro board, the naming record &mdash; including the names we killed &mdash;
+          and every open issue are public.
+        </p>
+        <p class="now-links">
+          <a href="https://github.com/orgs/Brinwold/projects/2">Retro board</a>
+          <a href="https://github.com/Brinwold/homepage/blob/main/designs/naming.md">Naming record</a>
+          <a href="https://github.com/Brinwold/homepage/issues">Issues</a>
+        </p>
+        <div class="contact" id="contact">
+          <a class="mail" href="mailto:hello@brinwold.com">hello@brinwold.com</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <p>&copy; 2026 Brinwold</p>
+      <p><a href="https://github.com/Brinwold">github.com/Brinwold</a></p>
+    </footer>
+  </div>
 </body>
 </html>

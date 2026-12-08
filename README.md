@@ -17,6 +17,41 @@ Cloudflare Pages, connect to this repo:
 No environment variables needed. No secrets.
 
 ## Working rules
-- Never push to main. Branch + PR.
+- Never push to main. Branch + PR. **This is enforced by GitHub, not just policy:**
+  `main` is protected — PRs required, force-pushes and deletion blocked, admins included
+  (`enforce_admins: true`, 0 required approvals). Copy these settings to every new repo
+  at creation time, before the first commit lands on `main`.
 - Content/design changes: PR reviewed by Designer (look) or Architect (code).
 - Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
+
+
+## Checks
+
+No build step, so there is nothing to compile — but the page can still promise a
+file or an anchor that does not exist. One script covers that, and CI runs it on
+every PR and on `main`:
+
+```bash
+python3 scripts/check-integrity.py public   # links, assets, fragments, markup
+python3 -m unittest discover -s tests -v    # the checker's own tests
+```
+
+- Internal `href`/`src`/`srcset` must resolve to a real file under `public/`.
+  `/foo/` and extensionless `foo` resolve to `index.html` / `foo.html`.
+- `#fragment` must exist as an `id` in the target document (duplicate ids fail too).
+- Unclosed, mismatched and stray tags fail; so does a nested `<p>`.
+- External URLs are not fetched. CI should not depend on someone else's uptime,
+  and a network check is the slowest thing in a 2-minute budget. If we ever want
+  external link checking it belongs in a nightly job, not on `pull_request`.
+
+The workflow is `ci/github-workflows/integrity.yml` (stdlib Python only, no
+dependencies, runs in well under a second locally). It is **staged** there, not
+installed: this app cannot push files under `.github/workflows` — the ref update
+is rejected without the `workflows` permission on the installation. To activate
+it, once that grant exists (or by hand):
+
+```bash
+git mv ci/github-workflows/integrity.yml .github/workflows/integrity.yml
+```
+
+Then add `links and markup` as a required status check on `main` (issue #11).
