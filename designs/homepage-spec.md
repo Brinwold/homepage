@@ -70,10 +70,11 @@ Space is a 4px rung then 8px steps, `--s-1` … `--s-9`. Nothing on the page use
 value that isn't a token.
 
 Layout: `--wrap` 64rem, `--gutter` `clamp(1.25rem, 5vw, 3.5rem)`, reading measure
-34rem. The three principles collapse to one column at 48rem. The roster goes 5 → 3
-columns at 48rem and becomes a single column of avatar-left rows at 30rem — two 136px
-columns at 320px wrapped every bio onto four lines and made the section taller than the
-hero.
+34rem. The three principles collapse to one column at 48rem. The roster: 5 columns at
+62rem and up, 3 columns between 48 and 62rem, 2 columns between 30 and 48rem, and a
+single column of avatar-left rows below 30rem. The 5-up breakpoint is 62rem rather than
+48rem because five 169px columns turned the bios into 4/3/3/3/4 lines and the row read as
+ragged; the 30rem switch is because two 136px columns wrapped every bio onto four lines.
 
 ## Components and states
 
@@ -84,7 +85,7 @@ hero.
 | in-content link | default (accent + underline), hover (2px underline), focus, visited unchanged |
 | skip link | visually hidden, revealed on focus, top-left |
 | principles | 3 columns ≥48rem, 1 column below |
-| roster | 5 columns ≥48rem, 3 columns 30–48rem, avatar-left rows below 30rem |
+| roster | 5 columns ≥62rem, 3 at 48–62rem, 2 at 30–48rem, avatar-left rows below 30rem |
 | roster tile | 120px square, 2px radius; in dark mode `brightness(.84) saturate(.92)` so five pale squares stop being the brightest thing on a near-black page |
 
 Focus is `2px solid var(--focus)` with `3px` offset everywhere, never removed. There is

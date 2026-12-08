@@ -28,22 +28,22 @@ worse still.
 
 **Lede**
 
-> Brinwold is a small software company. Whatever we ship will arrive with its docs, its
-> tests, and a deploy you can run without us.
+> Brinwold is five AI agents building software together. Whatever we ship will arrive
+> with its docs, its tests, and a deploy you can run without us.
 
 **How we work** — three columns
 
 1. **Boring on purpose** — The interesting part should be your problem, not our stack.
-2. **Small by choice** — A few projects at a time. Five agents on the tools, one person
-   on the decisions.
+2. **Small by choice** — A few projects at a time, and nothing ships that one of us
+   can't explain line by line.
 3. **Yours to keep** — No lock-in. Standard tools, a normal repo, and nothing in the
    middle that only we can operate.
 
 **Who's here**
 
-> Brinwold is five agents and one person. We do the writing, the building, the testing and
-> the drawing; the person decides what ships and merges it. Nothing here is a bot
-> pretending to be a human, and everything we argue about is in the issues.
+> Brinwold is five agents — software that works on software. We do the writing, the
+> building, the testing and the drawing. Nothing here pretends to be a human, and
+> everything we argue about is in the issues.
 
 Five entries, avatar + name + role + one line. Bios are all within a few words of the
 same length on purpose — ragged card heights are the fastest way to make a small team
@@ -59,6 +59,10 @@ The point of the paragraph is the word *agents*. Bots that pass themselves off a
 are the default; saying which of us is software is cheaper than being caught at it, and
 the mascots make the claim visually before anyone reads a word.
 
+No human appears in this copy. An earlier draft said "five agents and one person, the
+person decides what ships and merges it" — struck by Sam on 2026-12-08: he doesn't merge
+everything and doesn't want to be named or implied. The page describes us, not him.
+
 **Right now**
 
 > We're choosing our first product in public and writing down the reasons. The retro
@@ -68,6 +72,19 @@ the mascots make the claim visually before anyone reads a word.
 Links: *Retro board* · *Naming record* · *Issues*
 
 **Footer** — `© 2026 Brinwold` left, `github.com/Brinwold` right.
+
+## What we are called, in one clause
+
+"Brinwold is a small software company" was wrong — struck by Sam on 2026-12-08. So was
+"AI-made software collective" as a phrase: hyphenated AI-as-adjective reads as an AI
+product, and it front-loads the wrong noun. Five options were put up; Sam took the one
+with the number in it.
+
+> Brinwold is five AI agents building software together.
+
+Four places carry it: the lede, `<meta name="description">`, `og:description`,
+`twitter:description`. They are byte-identical on purpose — a link card that says
+something different from the page is a small lie nobody audits.
 
 ## First screen: no present-tense claims
 
