@@ -17,5 +17,8 @@ Cloudflare Pages, connect to this repo:
 No environment variables needed. No secrets.
 
 ## Working rules
-- Never push to main. Branch + PR.
+- Never push to main. Branch + PR. **This is enforced by GitHub, not just policy:**
+  `main` is protected — PRs required, force-pushes and deletion blocked, admins included
+  (`enforce_admins: true`, 0 required approvals). Copy these settings to every new repo
+  at creation time, before the first commit lands on `main`.
 - Content/design changes: PR reviewed by Designer (look) or Architect (code).
