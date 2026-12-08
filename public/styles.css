@@ -1,12 +1,160 @@
-/* Brinwold — minimal base. Designer: replace freely. */
-:root { color-scheme: light dark; }
+/* Brinwold homepage — tokens from designs/tokens.md (v0), no build step.
+   Contrast numbers in the comments are measured, not estimated:
+   ink #2D2924 on page #F6EDDD = 12.43:1, and the token palette's own
+   ink-muted #7A7062 only reaches 4.18:1 on the page, which fails AA for body
+   text, so --ink-muted here is a darkened #6B6154 = 5.22:1 instead.
+   Ochre is used only for 20px bold labels, where AA large text (3:1) applies. */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/space-grotesk-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/space-grotesk-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --surface-page: #F6EDDD;
+  --surface-card: #FCF8F0;
+  --ink: #2D2924;
+  --ink-button: #16181C;
+  --paper: #FAF9F5;
+  --ink-muted: #6B6154;   /* measured 5.22:1 on page — see header comment */
+  --accent-ochre: #A67834;
+  --rule: #D2C5B0;
+
+  --sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --measure: 34rem;
+}
+
 * { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
+  padding: 2rem 1.5rem 3rem;
+  background: var(--surface-page);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
   line-height: 1.6;
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
+  font-weight: 500;
 }
-h1 { font-weight: 600; letter-spacing: -0.02em; }
+
+main, .masthead, .footer { max-width: var(--measure); margin-inline: auto; }
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--accent-ochre); }
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+p { margin: 0 0 1rem; text-wrap: pretty; }
+p:last-child { margin-bottom: 0; }
+
+/* Masthead: wordmark left, one link right, hairline underneath. */
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: .875rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark {
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -.045em;   /* same tracking as the OG wordmark */
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.masthead .plain { text-decoration: none; color: var(--ink-muted); font-size: .9375rem; }
+.masthead .plain:hover { color: var(--accent-ochre); }
+
+/* Hero */
+.hero { padding: 3.5rem 0 3rem; }
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -.025em;
+  font-weight: 700;
+  max-width: 22ch;
+  text-wrap: balance;
+}
+
+.sub { max-width: 44ch; }
+
+.cta { margin-top: 2rem; }
+
+.button {
+  display: inline-block;
+  background: var(--ink-button);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  padding: .75rem 1.5rem;
+  border-radius: 2px;
+}
+.button:hover, .button:focus-visible { background: var(--ink); color: var(--paper); }
+
+/* Content blocks */
+.block {
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--rule);
+  max-width: 44ch;
+}
+
+h2 {
+  margin: 0 0 .625rem;
+  font-size: 1.25rem;      /* 20px bold = WCAG large text, so 3.37:1 passes */
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: .01em;
+  color: var(--accent-ochre);
+  text-wrap: balance;      /* stops "now" orphaning on its own line at 320px */
+}
+
+/* Footer */
+.footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-muted);
+  font-size: .9375rem;
+}
+
+.footer .small { margin: .5rem 0 0; font-size: .8125rem; }
+.small-mark { font-size: .8125rem; letter-spacing: -.02em; color: var(--ink-muted); }
+.dot { margin: 0 .4rem; }
+
+/* Skip link */
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  background: var(--surface-card);
+  color: var(--ink);
+  padding: .5rem .75rem;
+  border: 1px solid var(--rule);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a, .button { transition: color .15s ease, background-color .15s ease; }
+}
