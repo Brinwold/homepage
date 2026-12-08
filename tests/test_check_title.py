@@ -86,6 +86,8 @@ class Accepts(unittest.TestCase):
             "fix: trailing period. (#4)",
             "fix: ref in the wrong place (#5) and more",
             "fix: spaces (# 6)",
+            "fix: the address line(#6)",
+            "fix: (#6)",
             "Update the homepage (#7)",
         ]
         for title in samples:
@@ -127,6 +129,15 @@ class Rejects(unittest.TestCase):
 
     def test_the_ref_has_to_be_last(self):
         self.assertProblem("fix: address sits low (#12) and more", "put the issue ref last")
+
+    def test_the_ref_needs_one_space_before_it(self):
+        # Found while verifying the gate against the decision regex: without the
+        # leading space in the pattern, `fix: thing(#6)` sailed through and would
+        # have landed on `main` as a commit nobody greps for.
+        self.assertProblem("fix: the address line(#6)", "exactly one space before the ref")
+
+    def test_a_ref_with_no_subject_is_rejected(self):
+        self.assertProblem("fix: (#6)", "missing subject")
 
     def test_bare_subject_with_no_type(self):
         self.assertProblem("Update the homepage", "expected `<type>: <subject>`")

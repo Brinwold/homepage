@@ -66,8 +66,10 @@ TYPE_LINE = ", ".join(TYPES)
 SEPARATOR = re.compile(r"^(?P<head>[^:]*):(?P<rest>.*)$")
 # The decision on issue #36 makes the trailing ref mandatory; this is that
 # regex's tail, matched against the part after the colon so the `head` checks
-# can still say something useful about the type.
-REF_AT_END = re.compile(r"\(#[0-9]+(, #[0-9]+)*\)$")
+# can still say something useful about the type. The leading space is part of
+# the pattern, not an implementation detail: `fix: thing(#1)` is not the shape
+# the decision agreed, and a check that waves it through is not the gate.
+REF_AT_END = re.compile(r" \(#[0-9]+(?:, #[0-9]+)*\)$")
 
 
 def ref_problems(rest: str) -> list[str]:
@@ -76,9 +78,11 @@ def ref_problems(rest: str) -> list[str]:
     if REF_AT_END.search(text):
         return []
     if text.endswith(")"):
+        if re.search(r"\S\(#", text):
+            return ["put exactly one space before the ref: `<subject> (#12)`"]
         return [
             "the issue ref at the end is malformed -- write `(#12)`, or "
-            "`(#12, #34)` for several, with no space after the `#`"
+            "`(#12, #34)` for several: comma, one space, no space after the `#`"
         ]
     if "(#" in text:
         return ["put the issue ref last: `<subject> (#12)`"]
@@ -139,6 +143,10 @@ def problems(title: str, *, require_ref: bool = True) -> list[str]:
         found.append("put exactly one space after the colon: `<type>: <subject>`")
     elif rest.startswith("  "):
         found.append("put exactly one space after the colon: `<type>: <subject>`")
+    elif not subject:
+        # `fix: (#6)` has a ref and nothing to attach it to. The decision's
+        # regex needs at least one subject character before the space.
+        found.append("missing subject after `: `")
     elif subject[:1].isupper():
         found.append(f"subject starts with a capital: `{subject[:1].lower()}{subject[1:]}`")
     elif subject.endswith("."):
