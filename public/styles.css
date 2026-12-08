@@ -1,0 +1,12 @@
+/* Brinwold — minimal base. Designer: replace freely. */
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+h1 { font-weight: 600; letter-spacing: -0.02em; }
