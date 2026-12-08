@@ -14,6 +14,7 @@
   --rule: #dcd6ca;
   --accent: #7a3f22;     /* links */
   --focus: #7a3f22;
+  --tile-dim: none;      /* dark only: keeps the pale mascot tiles from glaring */
 
   /* type */
   --font: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -24,6 +25,8 @@
   --fs-label: 0.75rem;
   --tracking-display: -0.035em;
   --tracking-wordmark: -0.02em;
+  --tracking-label: 0.16em;  /* uppercase eyebrow rows */
+  --tracking-tight: -0.01em; /* names and heads inside cards */
 
   /* space — 4px rung, then 8px steps */
   --s-1: 0.25rem;
@@ -40,6 +43,8 @@
   --measure: 34rem;      /* 544px, about 65 characters at body size */
   --wrap: 64rem;
   --gutter: clamp(1.25rem, 5vw, 3.5rem);
+  --avatar: 7.5rem;      /* 120px roster tile, the column is wider than this */
+  --avatar-sm: 3.5rem;   /* 56px, avatar beside the text on narrow */
 
   --radius: 2px;
 }
@@ -53,6 +58,10 @@
     --rule: #2e3236;
     --accent: #d9a179;
     --focus: #d9a179;
+    /* the tiles are pale by nature; on near-black they become the brightest
+       thing on the page. Dim them rather than repainting them, so the
+       characters keep their identity across schemes. */
+    --tile-dim: brightness(0.84) saturate(0.92);
   }
 }
 
@@ -200,7 +209,7 @@ h1 {
 
 .label {
   font-size: var(--fs-label);
-  letter-spacing: 0.16em;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--ink-soft);
   font-weight: 500;
@@ -214,12 +223,15 @@ h1 {
   padding-bottom: var(--s-8);
 }
 
-.principles h3 {
+/* card headings: principles and roster share one size, weight and tracking */
+.principles h3,
+.roster h3 {
   font-size: var(--fs-body);
   font-weight: 600;
-  letter-spacing: -0.01em;
-  margin-bottom: var(--s-2);
+  letter-spacing: var(--tracking-tight);
 }
+
+.principles h3 { margin-bottom: var(--s-2); }
 
 .principles p {
   color: var(--ink-soft);
@@ -255,26 +267,14 @@ h1 {
 .roster img {
   display: block;
   width: 100%;
-  max-width: 7.5rem;
+  max-width: var(--avatar);
   height: auto;
   margin-bottom: var(--s-4);
   border-radius: var(--radius);
+  filter: var(--tile-dim);
 }
 
-.roster h3 {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.roster .role {
-  margin-top: var(--s-1);
-  font-size: var(--fs-label);
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
+.roster .role { margin-top: var(--s-1); }
 
 .roster .does {
   margin-top: var(--s-2);
@@ -283,15 +283,6 @@ h1 {
   line-height: 1.5;
   color: var(--ink-soft);
   text-wrap: pretty;
-}
-
-/* the tiles are pale by nature; on near-black they become the brightest
-   thing on the page. Dim them rather than repainting them, so the
-   characters keep their identity across schemes. */
-@media (prefers-color-scheme: dark) {
-  .roster img {
-    filter: brightness(0.84) saturate(0.92);
-  }
 }
 
 /* ---- right now ----------------------------------------------------------- */
@@ -377,13 +368,13 @@ h1 {
   }
   .roster li {
     display: grid;
-    grid-template-columns: 3.5rem minmax(0, 1fr);
+    grid-template-columns: var(--avatar-sm) minmax(0, 1fr);
     column-gap: var(--s-4);
   }
   .roster img {
     grid-column: 1;
     grid-row: 1 / span 3;
-    width: 3.5rem;
+    width: var(--avatar-sm);
     max-width: none;
     margin-bottom: 0;
     align-self: start;
