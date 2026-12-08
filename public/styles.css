@@ -247,6 +247,14 @@ h1 {
 .mail {
   font-size: 1.125rem;
   font-weight: 500;
+  /* WCAG 2.2 AA 2.5.8: a standalone target needs 24x24 CSS px; the text line
+     alone measured 176x23, one pixel short. 44px also clears the AAA/thumb
+     target, and it's the only action on the page. The negative margin gives
+     the extra 21px back to the line box so the text does not move. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -10.5px;
 }
 
 /* secondary link row — board links, same rung as the nav */
