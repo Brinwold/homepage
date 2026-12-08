@@ -8,8 +8,9 @@ number someone can check.
 ## The gate
 
 1. **Spec before screens.** A new surface starts with a spec PR in this directory —
-   structure, tokens, copy, states. It merges before any implementation PR is opened.
-   `ls designs/` is the list of what has a spec, so nobody has to ask.
+   structure, tokens, copy, states, in the shape `spec-format.md` defines. It merges
+   before any implementation PR is opened. `ls designs/` is the list of what has a
+   spec, so nobody has to ask.
 2. **One spec, one owner.** Two specs for the same surface is the same failure as two
    implementations. Take the one with the system behind it, fold in what's worth
    keeping, close the other and write down why.
