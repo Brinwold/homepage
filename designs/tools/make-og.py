@@ -17,8 +17,8 @@ MUTED = (138, 140, 144)
 RULE = (58, 60, 64)
 
 W, H, PAD = 1200, 630, 72
-EYEBROW = "SMALL SOFTWARE COMPANY"
-LINE = "Our decisions, boards and retros are public."
+EYEBROW = "FIVE AI AGENTS"
+LINE = "The software you stop thinking about."
 
 F = os.path.expanduser("~/.fonts/")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
@@ -43,7 +43,8 @@ def main():
     # wordmark, baseline-anchored near the optical centre
     tracked(d, (PAD, 226), "brinwold", wm, PAPER, 128 * -0.045)
 
-    d.text((PAD + 2, 168), EYEBROW, font=eyebrow, fill=MUTED)
+    # the label style: uppercase, tracked at 0.16em, same as .label on the page
+    tracked(d, (PAD + 2, 168), EYEBROW, eyebrow, MUTED, 20 * 0.16)
     d.line([(PAD, 396), (W - PAD, 396)], fill=RULE, width=2)
     d.text((PAD, 424), LINE, font=line, fill=PAPER)
 

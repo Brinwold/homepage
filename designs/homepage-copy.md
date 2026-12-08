@@ -84,7 +84,8 @@ with the number in it.
 
 Four places carry it: the lede, `<meta name="description">`, `og:description`,
 `twitter:description`. They are byte-identical on purpose — a link card that says
-something different from the page is a small lie nobody audits.
+something different from the page is a small lie nobody audits. The OG image's label
+(`FIVE AI AGENTS`) is the fifth; the card is a crop of the page, not a separate claim.
 
 ## First screen: no present-tense claims
 
