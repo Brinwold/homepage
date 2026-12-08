@@ -96,9 +96,36 @@ await section('phone journey', async () => {
 
   const cta = page.locator('a[href^="mailto:"]').first();
   const ctaBox = await cta.boundingBox();
-  check('address is a 24x24 CSS px target (WCAG 2.2 AA 2.5.8)',
-    !!ctaBox && ctaBox.width >= 24 && ctaBox.height >= 24,
-    ctaBox ? `${Math.round(ctaBox.width)}x${Math.round(ctaBox.height)}` : 'no box');
+  // WCAG 2.2 AA 2.5.8 is "24x24 OR enough spacing": a 24px-diameter circle
+  // centred on the target must not intersect another target. Asserting the size
+  // alone calls a lone link in a paragraph a failure when it conforms, so both
+  // limbs of the criterion are checked and the reason is reported.
+  const target = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('a[href], button, input, select, textarea')]
+      .map(el => ({ el, r: el.getBoundingClientRect(), tag: el.tagName.toLowerCase(), href: el.getAttribute('href') }))
+      .filter(t => t.r.width > 0 && t.r.height > 0);
+    const me = all.find(t => (t.href || '').startsWith('mailto:'));
+    if (!me) return null;
+    const cx = me.r.x + me.r.width / 2, cy = me.r.y + me.r.height / 2, R = 12;
+    const hits = [];
+    for (const t of all) {
+      if (t === me) continue;
+      const nx = Math.max(t.r.x, Math.min(cx, t.r.x + t.r.width));
+      const ny = Math.max(t.r.y, Math.min(cy, t.r.y + t.r.height));
+      if (Math.hypot(cx - nx, cy - ny) < R) hits.push(`${t.tag}:"${(t.el.innerText || '').trim().slice(0, 20)}"`);
+    }
+    const parentText = (me.el.parentElement?.innerText || '').trim();
+    return { w: me.r.width, h: me.r.height, hits,
+      inline: parentText.length > (me.el.innerText || '').trim().length };
+  });
+  const bigEnough = !!target && target.w >= 24 && target.h >= 24;
+  check('address meets WCAG 2.2 AA 2.5.8 (size, or spacing around it)',
+    bigEnough || (!!target && target.hits.length === 0),
+    !target ? 'no address found'
+      : `${Math.round(target.w)}x${Math.round(target.h)}` +
+        (bigEnough ? '' : target.hits.length
+          ? `; 24px circle intersects ${target.hits.join(', ')}`
+          : `; undersized, but spaced 24px clear of every other target${target.inline ? ' and inline in text' : ''}`));
   if (ctaBox && (ctaBox.height < 44 || ctaBox.width < 44)) {
     note('address is under the 44x44 AAA thumb target', `${Math.round(ctaBox.width)}x${Math.round(ctaBox.height)}`);
   }

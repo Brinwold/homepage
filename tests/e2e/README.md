@@ -30,7 +30,9 @@ gitignored — the JSON is the record, not the images.
 
 - **Phone, cold load.** 200, a title that names the company, an H1 above the
   fold, exactly one address to write to, a tap target that meets WCAG 2.2 AA
-  (24×24), no console errors, no failed requests, no third-party requests, the
+  (24×24, or the 2.5.8 spacing exception — a lone link in a paragraph passes on
+  the 24px clear circle, so measuring the box alone would report a false
+  failure), no console errors, no failed requests, no third-party requests, the
   webfont actually loaded.
 - **Keyboard.** First Tab reaches an on-screen skip link; activating it puts the
   next Tab inside `main`.
