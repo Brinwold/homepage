@@ -1,0 +1,49 @@
+name: integrity
+
+# STAGED — move me into place before this can run anything:
+#   git mv ci/github-workflows/integrity.yml .github/workflows/integrity.yml
+#
+# It lives here because the Dev GitHub app cannot push files under
+# .github/workflows: the ref update is rejected with "refusing to allow a GitHub
+# App to create or update workflow ... without `workflows` permission". Adding
+# that permission to the installation (or Sam running the git mv) is the only
+# thing between this file and a check on every PR.
+#
+# No build step here, so this is not a compile check. It answers the one
+# question a static site can still get wrong: does every promise the HTML
+# makes about a file or an anchor actually resolve?
+#
+# Runs on every PR and on main. Required-status-check setup is on issue #8/#11.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  links-and-markup:
+    name: links and markup
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The checker's own tests first: a link checker that cannot fail is
+      # worse than none, because people trust it.
+      - name: self-test the checker
+        run: python3 -m unittest discover -s tests -v
+
+      - name: check public/
+        run: python3 scripts/check-integrity.py public
