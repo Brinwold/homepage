@@ -51,8 +51,8 @@ jobs:
       - name: check public/
         run: python3 scripts/check-integrity.py public
 
-  # The title convention from issue #36: `<type>: <subject>` (ROLES.md has the
-  # list). Enforced at the PR, because with squash merges the PR title *is* the
+  # The title convention from issue #36: `<type>: <subject>` (the list is in
+  # org/CONTRIBUTING.md). Enforced at the PR, because with squash merges the PR title *is* the
   # commit message that lands on main, so this one regex covers all of the
   # history we write from here on.
   #

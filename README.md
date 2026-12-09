@@ -30,7 +30,6 @@ No environment variables needed. No secrets.
   `designs`, `e2e`, `fix`, `test`, `chore`. The `title` job in CI checks it
   (issue #36); the org-wide convention it enforces is in
   [org/CONTRIBUTING.md](https://github.com/Brinwold/org/blob/main/CONTRIBUTING.md).
-- Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
 
 
 ## Checks
