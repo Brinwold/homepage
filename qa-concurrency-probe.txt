@@ -1,0 +1,8 @@
+Throwaway probe branch for QA card t_908be680 (issue #43).
+
+Purpose: prove that `concurrency.cancel-in-progress: ${{ github.event_name == 'pull_request' }}`
+in .github/workflows/e2e.yml is a real event-dependent expression on main, not a constant
+and not inverted. Two quick pushes to this PR must leave run 1 cancelled and run 2 green.
+This PR is never merged and is closed right after the runs settle.
+
+commit 1
