@@ -22,6 +22,13 @@ No environment variables needed. No secrets.
   (`enforce_admins: true`, 0 required approvals). Copy these settings to every new repo
   at creation time, before the first commit lands on `main`.
 - Content/design changes: PR reviewed by Designer (look) or Architect (code).
+- **Commit and PR titles:** `<type>: <subject> (#N)`, lowercase, ≤72 chars
+  including the ref — `fix: address sits 1px under the AA minimum (#17)`. The
+  issue ref is **required**: a squash merge makes the PR title the commit message
+  on `main`, so an unlinked title is an orphan. Types are `build`, `ci`, `docs`,
+  `designs`, `e2e`, `fix`, `test`, `chore`. The `title` job in CI checks it
+  (issue #36); the org-wide convention it enforces is in
+  [org/CONTRIBUTING.md](https://github.com/Brinwold/org/blob/main/CONTRIBUTING.md).
 - Who does what: see [ROLES.md](ROLES.md) — roster and routing table.
 
 
@@ -34,6 +41,7 @@ every PR and on `main`:
 ```bash
 python3 scripts/check-integrity.py public   # links, assets, fragments, markup
 python3 -m unittest discover -s tests -v    # the checker's own tests
+python3 scripts/check-title.py --title "fix: a title that follows the rule (#12)"
 ```
 
 - Internal `href`/`src`/`srcset` must resolve to a real file under `public/`.

@@ -10,7 +10,11 @@ name: integrity
 # Required-status-check setup is a repo-admin action, tracked on issue #8.
 
 on:
+  # `edited` is in the list because a title can be fixed without a new push, and
+  # the title job is exactly what has to re-run when it is (issue #36). The
+  # default types stop at opened/synchronize/reopened.
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -28,6 +32,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Action majors, not SHAs. Current as of 2026-12-08 against the releases
+      # API: checkout v7, setup-python v7 (this job and the title job below).
+      # The Node-20 deprecation GitHub annotates on older runs came from
+      # upload-artifact@v4 in the e2e workflow -- node20, while v7 is node24 --
+      # not from anything in this file.
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
@@ -41,3 +50,50 @@ jobs:
 
       - name: check public/
         run: python3 scripts/check-integrity.py public
+
+  # The title convention from issue #36: `<type>: <subject>` (ROLES.md has the
+  # list). Enforced at the PR, because with squash merges the PR title *is* the
+  # commit message that lands on main, so this one regex covers all of the
+  # history we write from here on.
+  #
+  # WARN-ONLY until one clean week has passed (issue #36 tracks the flip). The
+  # mode is a value in this file, not a repo setting, so flipping it shows up in
+  # a diff and a review instead of in someone's memory:
+  #   TITLE_CHECK_MODE: warn     -> annotates, never fails (current)
+  #   TITLE_CHECK_MODE: enforce  -> fails the PR, and can be a required check
+  title:
+    name: title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TITLE_CHECK_MODE: warn
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The advisory step needs the commits between base and head, which a
+          # shallow clone does not have.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The title travels through the environment, never interpolated into the
+      # script: a PR title is attacker-controlled text, and `${{ }}` inside a
+      # run block is how a title becomes a command.
+      - name: pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/check-title.py --mode "$TITLE_CHECK_MODE" --title "$PR_TITLE"
+
+      # Advisory only: a squash merge throws these subjects away, and older
+      # branches carry plenty that predates the convention. Never fails the build.
+      - name: commit subjects in this PR (advisory)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA" \
+            | python3 scripts/check-title.py --advisory-commits
+
