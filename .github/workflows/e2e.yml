@@ -10,8 +10,8 @@ name: e2e
 #   the spec serves public/ itself on 127.0.0.1:8412 and fetches nothing.
 #   Whole job is ~35s.
 #
-# Required-status-check setup is a repo-admin action, tracked on issue #34.
-# The context branch protection needs is the job name: `e2e`.
+# `e2e` is a required status check on main (set up 2026-12-09, issue #34).
+# The context branch protection needs is the job name: `e2e` — do not rename it.
 
 on:
   pull_request:
@@ -21,14 +21,21 @@ on:
 permissions:
   contents: read
 
+# Cancel only PR runs. On a push, github.ref is refs/heads/main, so every merge
+# shares one group; cancelling there means two merges less than a minute apart
+# leave the older commit with no completed run (72c30cf, 2026-12-09) and the
+# required check on main is answered only if someone re-runs it by hand.
 concurrency:
   group: e2e-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 7m06s on `Install chromium` once (2026-12-08) vs 24s typical, same command,
+    # no error — the difference is the CDN. At 10 min that left ~3 min for the
+    # suite plus upload, so one slow install could false-red the required check.
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: tests/e2e
@@ -55,6 +62,9 @@ jobs:
       # On failure the JSON results and the screenshots are the only useful
       # thing left, and the run log scrolls away. There is no test runner here,
       # so there is no playwright-report/, trace or video to collect.
+      # The step is failure()-gated, so on a green run it reports `skipped`.
+      # `error` rather than `ignore`: a red run that lost its evidence should
+      # fail loudly instead of passing with an empty artifact.
       - name: Keep results and screenshots
         if: failure()
         uses: actions/upload-artifact@v7
@@ -64,4 +74,4 @@ jobs:
             tests/e2e/results*.json
             tests/e2e/shots/
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
