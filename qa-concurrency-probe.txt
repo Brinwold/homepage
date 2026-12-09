@@ -6,3 +6,4 @@ and not inverted. Two quick pushes to this PR must leave run 1 cancelled and run
 This PR is never merged and is closed right after the runs settle.
 
 commit 1
+commit 2 — this push should cancel run 1 in group e2e-47
