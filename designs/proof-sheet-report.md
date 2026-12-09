@@ -127,7 +127,7 @@ PR view, 500px in email, 360px on a phone; the layout is chosen for the narrowes
 |---|---|---|
 | `GET /healthz` | `502` · failed | `30.0s` |
 | `GET /healthz` fields | 4 of 4 · passed | `12ms` |
-| `HTTP → HTTPS` | `301` to `https://example.com/` | `88ms` |
+| `HTTP → HTTPS` | `301` to `https://example.com/` · passed | `88ms` |
 | `GET /no-such-path` | `404` · passed | `41ms` |
 
 Reproduce locally: `…`
