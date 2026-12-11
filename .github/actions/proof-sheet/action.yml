@@ -1,0 +1,92 @@
+name: deploy proof sheet (tier 1)
+description: >-
+  Run the HTTP checks in proof-sheet.json against one deploy and post a single
+  report comment (designs/proof-sheet-report.md). The comment is edited in
+  place on a re-run, not appended.
+
+inputs:
+  target:
+    description: Scheme + host of the deploy to check, no trailing slash.
+    required: true
+  commit:
+    description: Commit being checked (7 chars of it are shown in the report).
+    required: true
+  head:
+    description: Current head of the branch, to mark a superseded run.
+    required: false
+    default: ""
+  pr-number:
+    description: PR to comment on. Empty on a main push; post.sh resolves the merged PR.
+    required: false
+    default: ""
+  config:
+    description: Path to the check config, relative to the repo root.
+    required: false
+    default: proof-sheet.json
+  token:
+    description: Token with issues write on this repo. Pass github.token.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: run the checks and render the report
+      id: checks
+      shell: bash
+      # A red deploy is the product working, not the action breaking: the
+      # report still gets posted, and the last step below turns the job red.
+      continue-on-error: true
+      env:
+        TARGET: ${{ inputs.target }}
+        COMMIT: ${{ inputs.commit }}
+        HEAD: ${{ inputs.head }}
+        CONFIG: ${{ inputs.config }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        REPORT: ${{ runner.temp }}/proof-sheet/report.md
+        RESULTS: ${{ runner.temp }}/proof-sheet/results.json
+      run: |
+        mkdir -p "$(dirname "$REPORT")"
+        # One source for the reproduce command: composed here, printed in the
+        # report, so the text cannot drift from what actually ran.
+        reproduce="python3 scripts/proof-sheet.py --config $CONFIG --target $TARGET --commit $COMMIT"
+        python3 scripts/proof-sheet.py \
+          --config "$CONFIG" \
+          --target "$TARGET" \
+          --commit "$COMMIT" \
+          --head "$HEAD" \
+          --run-url "$RUN_URL" \
+          --reproduce "$reproduce" \
+          --out "$REPORT" \
+          --json "$RESULTS"
+
+    - name: post the report
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        COMMIT: ${{ inputs.commit }}
+        REPORT: ${{ runner.temp }}/proof-sheet/report.md
+      run: |
+        bash "$GITHUB_ACTION_PATH/post.sh" "$PR_NUMBER" "$COMMIT" "$REPORT"
+
+    - name: drop this run's own report when it was cancelled
+      # Spec §4.1: a cancelled run is deleted, not updated. Guarded in
+      # cancel.sh: it only deletes a comment that carries *this* commit, so a
+      # previous run's evidence is never removed (that run really happened —
+      # §4.3).
+      if: cancelled()
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        bash "$GITHUB_ACTION_PATH/cancel.sh" "$PR_NUMBER" "$COMMIT"
+
+    - name: fail the job when the deploy failed its checks
+      if: steps.checks.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "The deploy did not pass its checks — see the report comment." >&2
+        exit 1

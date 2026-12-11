@@ -59,3 +59,56 @@ it was staged at `ci/github-workflows/integrity.yml`, where GitHub never read it
 issue #8 records the move and the remaining repo-admin step.
 
 Then add `links and markup` as a required status check on `main` (issue #11).
+
+## Deploy proof sheet (tier 1)
+
+The site is static, so a deploy can be "successful" while `brinwold.com` serves a
+404 or forgets its redirects. The proof sheet is the thing that answers *can a
+user still do the thing*: four HTTP checks against the deployed host, rendered
+as **one comment** on the PR that caused the deploy. Format and wording are
+owned by [`designs/proof-sheet-report.md`](designs/proof-sheet-report.md) and
+[`designs/proof-sheet-report-copy.md`](designs/proof-sheet-report-copy.md).
+
+- Runs on **push to `main`** (the live deploy) and on **manual dispatch** with
+  any `scheme://host`. PR heads have no preview URL until issue #4 lands, which
+  is why it does not run on `pull_request`.
+- One comment per PR, edited in place — it finds its `<!-- proof-sheet -->`
+  marker and rewrites that comment instead of adding a second one.
+- **A check that could not run is never a pass.** No response, wrong status and
+  "didn't run" all make the comment `✗` and the job red; the report is posted
+  before the job fails, because a red job with no evidence is just a red job.
+- No secrets, no service, no account: it uses the workflow's own `GITHUB_TOKEN`
+  with `issues: write`.
+
+**Adding a check is a config edit, not a workflow edit.** The checks are in
+[`proof-sheet.json`](proof-sheet.json):
+
+```json
+{ "name": "apex 200", "url": "{target}/", "expect_status": 200, "budget_s": 4 }
+```
+
+- `{target}` is the injected base (`https://brinwold.com`), `{host}` its bare
+  host — that is how one config checks the live site and a preview.
+- `expect_status` is required; `expect_location` makes it a redirect check;
+  `budget_s` defaults to 4.
+- Structural caps: **12 checks**, **28-character names** (longer wraps the
+  column on a phone), no backticks or pipes in a name. Unknown JSON keys are a
+  config error, not a typo that silently stops checking.
+- Names stay in the order written — the report never moves failures to the top,
+  because a row that changes position is a row you stop noticing.
+
+Run it locally against anything:
+
+```bash
+python3 scripts/proof-sheet.py --config proof-sheet.json \
+  --target https://brinwold.com --commit "$(git rev-parse --short HEAD)"
+```
+
+Exit `0` all passed, `1` anything failed, `2` the config is broken (nothing was
+checked). `--out report.md --json results.json` write the comment body and the
+machine-readable result. `python3 -m unittest tests.test_proof_sheet -v` covers
+the renderer against the copy file plus the client against a real local socket.
+
+Not wired yet, deliberately: PR-head targets (waiting on #4), the tier-2 browser
+journey and screenshot frame (#46's out-of-scope list), and a cancelled-run
+cleanup that can only be verified by actually cancelling a run.
