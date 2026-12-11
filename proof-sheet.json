@@ -1,0 +1,32 @@
+{
+  "tier": 1,
+  "duration_budget_s": 120,
+  "checks": [
+    {
+      "name": "apex 200",
+      "url": "{target}/",
+      "expect_status": 200,
+      "budget_s": 4
+    },
+    {
+      "name": "http to https",
+      "url": "http://{host}/",
+      "expect_status": 301,
+      "expect_location": "{target}/",
+      "budget_s": 4
+    },
+    {
+      "name": "www to apex",
+      "url": "https://www.{host}/",
+      "expect_status": 301,
+      "expect_location": "{target}/",
+      "budget_s": 4
+    },
+    {
+      "name": "unknown path 404",
+      "url": "{target}/no-such-path",
+      "expect_status": 404,
+      "budget_s": 4
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+name: proof sheet
+
+# The deploy proof sheet, tier 1 (issue #46). One report comment per deploy,
+# written by a GitHub Action and posted by the pull-requests writer token.
+#
+# Where it runs:
+#   push to main     the live deploy — the target is brinwold.com, which is what
+#                    Cloudflare serves from main. The report lands on the merged PR.
+#   manual dispatch  same checks against any scheme://host, for a preview once
+#                    issue #4 lands preview URLs. Until then a PR head has no URL
+#                    to check, so this workflow deliberately does not run on
+#                    pull_request.
+#
+# The checks themselves live in proof-sheet.json — adding a check is a config
+# edit, not a workflow edit. The format and wording are owned by
+# designs/proof-sheet-report.md and designs/proof-sheet-report-copy.md.
+#
+# No secrets: the job uses the workflow's own GITHUB_TOKEN. Nothing new to host.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Scheme + host to check, no trailing slash (e.g. https://brinwold.com)
+        required: false
+        default: https://brinwold.com
+
+permissions:
+  contents: read
+  issues: write # post/edit the report comment
+  pull-requests: read # resolve the merged PR for a main-push run
+
+# One report per ref. A newer push cancels the older run; the older run's
+# comment is deleted only if it carries its own commit (cancel.sh).
+concurrency:
+  group: proof-sheet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The checker's own tests first: a proof sheet that cannot fail is worse
+      # than none, for the same reason the link checker's tests run first.
+      - name: self-test the checker and its config
+        run: python3 -m unittest tests.test_proof_sheet -v
+
+      - name: run the checks and post the report
+        uses: ./.github/actions/proof-sheet
+        with:
+          target: ${{ inputs.target || 'https://brinwold.com' }}
+          commit: ${{ github.sha }}
+          head: ${{ github.sha }}
+          token: ${{ github.token }}
