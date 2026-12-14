@@ -29,8 +29,12 @@ on:
 
 permissions:
   contents: read
-  issues: write # post/edit the report comment
-  pull-requests: read # resolve the merged PR for a main-push run
+  # Commenting on a PR conversation through the issues API needs *pull-requests*
+  # write, not `issues: write` — the merge run of #51 died on 403 "Resource not
+  # accessible by integration" with issues:write granted, while the same POST to
+  # a real issue succeeded (probe run 48804700111). `issues: write` is gone: v1
+  # never posts on a plain issue.
+  pull-requests: write
 
 # One report per ref. A newer push cancels the older run; the older run's
 # comment is deleted only if it carries its own commit (cancel.sh).

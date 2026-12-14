@@ -627,5 +627,26 @@ class PostScriptTest(unittest.TestCase):
         self.assertIn("nothing to post", outcome.stderr)
 
 
+class WorkflowPermissionsTest(unittest.TestCase):
+    """The workflow must ask for the permission its comment path actually needs.
+
+    The first merge run granted `issues: write` and got 403 on the PR comment:
+    a PR conversation needs `pull-requests: write`. That cost a red run on
+    `main`, so it gets a test rather than a memory.
+    """
+
+    def setUp(self):
+        self.text = (ROOT / ".github/workflows/proof-sheet.yml").read_text(encoding="utf-8")
+        self.action = (ROOT / ".github/actions/proof-sheet/action.yml").read_text(encoding="utf-8")
+
+    def test_comment_permission_is_pull_requests_write(self):
+        self.assertRegex(self.text, r"(?m)^\s*pull-requests: write\s*$")
+        self.assertNotRegex(self.text, r"(?m)^\s*issues: write\s*$")
+
+    def test_the_action_posts_with_the_workflow_token(self):
+        self.assertIn("token: ${{ github.token }}", self.text)
+        self.assertIn("post.sh", self.action)
+
+
 if __name__ == "__main__":
     unittest.main()

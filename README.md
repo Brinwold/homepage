@@ -78,7 +78,8 @@ owned by [`designs/proof-sheet-report.md`](designs/proof-sheet-report.md) and
   "didn't run" all make the comment `✗` and the job red; the report is posted
   before the job fails, because a red job with no evidence is just a red job.
 - No secrets, no service, no account: it uses the workflow's own `GITHUB_TOKEN`
-  with `issues: write`.
+  with `pull-requests: write` — comment on a PR conversation needs that, not
+  `issues: write` (which the first merge run's 403 proved the hard way).
 
 **Adding a check is a config edit, not a workflow edit.** The checks are in
 [`proof-sheet.json`](proof-sheet.json):
