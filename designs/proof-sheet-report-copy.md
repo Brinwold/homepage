@@ -16,7 +16,7 @@ Placeholders are `{like_this}` and are the only parts a renderer substitutes.
 | target unreachable | `✗ Deploy proof — target unreachable in {duration}` |
 | every check timed out | `✗ Deploy proof — {total} of {total} timed out in {duration}` |
 
-`{duration}` is seconds, one decimal at most: `38s`, `41.2s`.
+`{duration}` is seconds, one decimal at most, never a trailing zero: `38s`, `41.2s`.
 
 ## Scope line (U2)
 
@@ -48,7 +48,9 @@ and nothing else.
 - result, failed: `{observed} · failed` — the observed value, never a paraphrase.
 - result, didn't run: `didn't run` plus the reason in column 3 in place of a time.
 - result, skipped by config: `skipped — {reason}`, time column `—`.
-- time: `214ms`, `1.4s`, `30.0s`. Never a bare number, never minutes.
+- time: `214ms`, `1.4s`, `30s`. Under a second is milliseconds (`214ms`); otherwise
+  seconds, one decimal at most and no trailing zero (`30s`, not `30.0s`; `41.2s`). Never
+  a bare number, never minutes.
 
 ## Frame caption (U5)
 

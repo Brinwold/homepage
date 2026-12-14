@@ -66,7 +66,7 @@ if a value isn't in this list, it doesn't appear.
 | `mk-list` | `-` bullets | U3 only |
 | `mk-image` | one `![alt](url)` | U5 only |
 | `mk-link` | `[words](url)` | run link, video link; text is a verb plus its object |
-| `mk-glyph` | `✓` `✗` only | U1 and the result cell; each glyph is always followed by a word |
+| `mk-glyph` | `✓` `✗` only | U1 only — one glyph per report, always followed by a word; never in a table cell |
 
 Banned: emoji, `⚠`, arrows as status, `<details>`, HTML other than the marker, headings
 (`#` makes a comment look like a document and lands in GitHub's table of contents),
@@ -125,7 +125,7 @@ PR view, 500px in email, 360px on a phone; the layout is chosen for the narrowes
 
 | check | result | time |
 |---|---|---|
-| `GET /healthz` | `502` · failed | `30.0s` |
+| `GET /healthz` | `502` · failed | `30s` |
 | `GET /healthz` fields | 4 of 4 · passed | `12ms` |
 | `HTTP → HTTPS` | `301` to `https://example.com/` · passed | `88ms` |
 | `GET /no-such-path` | `404` · passed | `41ms` |
@@ -135,8 +135,9 @@ Reproduce locally: `…`
 
 Numbers: table is exactly 3 columns and never more — check names are capped at 28
 characters in the config precisely so column 1 cannot wrap on a 360px screen; the time
-column is right-aligned (`---:`); the result cell always contains a word, never a glyph
-alone. Rows keep the **canonical checklist order from the config**, never reordered to
+column is right-aligned (`---:`); the result cell is **words only** (`502` · failed,
+`4 of 4` · passed) and never carries a glyph — the report has exactly one glyph, on the
+verdict line. Rows keep the **canonical checklist order from the config**, never reordered to
 put failures first: a check that moves position between runs is how you stop noticing it.
 
 Ordering of U3 above U4 is deliberate — a reader who stops after line 3 has the answer,
@@ -176,9 +177,10 @@ what it observed, not what the host reported.
 
 ## 7. Accessibility
 
-- Colour carries no meaning anywhere, because there is no colour. Glyph plus word in
-  every result cell (`✓ passed`, `✗ failed`), so a screen reader and a colour-blind
-  reader get the same information.
+- Colour carries no meaning anywhere, because there is no colour. Glyph plus word on the
+  verdict line, and the word alone in every result cell (`502` · failed, `4 of 4` ·
+  passed), so a screen reader and a colour-blind reader get the same information from
+  text and never from a symbol.
 - The table has a header row. Screen readers announce "result: passed", not "green".
 - U5's alt text carries the claim, ≤140 characters, naming the target and the last step:
   `Screenshot of https://example.com after create account.` A screenshot with empty alt
